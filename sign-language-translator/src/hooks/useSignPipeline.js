@@ -3,16 +3,56 @@ import { CONFIG, WINDOW_SIZE } from '../config.js'
 import { encodeFrame } from '../lib/features.js'
 import { FrameBuffer } from '../lib/FrameBuffer.js'
 import { predictSequence } from '../lib/model.js'
-import { top2Margin } from '../lib/predictions.js'
+import { prettyLabel, top2Margin } from '../lib/predictions.js'
+
+const HAND_CONNECTIONS = [
+  [0, 1], [1, 2], [2, 3], [3, 4],
+  [0, 5], [5, 6], [6, 7], [7, 8],
+  [5, 9], [9, 10], [10, 11], [11, 12],
+  [9, 13], [13, 14], [14, 15], [15, 16],
+  [13, 17], [17, 18], [18, 19], [19, 20],
+  [0, 17],
+]
+const TIP_IDS = new Set([4, 8, 12, 16, 20])
 
 function createStats() {
   return {
     fps: 0,
     inferenceMs: 0,
     handsVisible: 0,
+    leftVisible: false,
+    rightVisible: false,
+    motionLabel: '—',
     timeline: new Uint8Array(WINDOW_SIZE),
     probs: null,
     labels: null,
+    topLabel: 'Waiting for ASL sign',
+    topConfidence: 0,
+    predSource: 'Idle',
+  }
+}
+
+function drawHandSkeleton(ctx, landmarks, color, width, height) {
+  ctx.strokeStyle = color
+  ctx.lineWidth = 2.2
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  for (const [start, end] of HAND_CONNECTIONS) {
+    const a = landmarks[start]
+    const b = landmarks[end]
+    ctx.moveTo(a.x * width, a.y * height)
+    ctx.lineTo(b.x * width, b.y * height)
+  }
+  ctx.stroke()
+
+  ctx.fillStyle = '#101214'
+  ctx.lineWidth = 1.8
+  for (let i = 0; i < landmarks.length; i++) {
+    const lm = landmarks[i]
+    ctx.beginPath()
+    ctx.arc(lm.x * width, lm.y * height, TIP_IDS.has(i) ? 4 : 2.8, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
   }
 }
 
@@ -30,11 +70,9 @@ function isHandsInSigningSpace(results) {
     const rShoulder = results.poseLandmarks[12]
     if (lShoulder && rShoulder) {
       const shoulderY = (lShoulder.y + rShoulder.y) / 2.0
-      // Check hand wrist coordinates (landmark 0 of hands)
       const lWristY = results.leftHandLandmarks ? results.leftHandLandmarks[0].y : 1.0
       const rWristY = results.rightHandLandmarks ? results.rightHandLandmarks[0].y : 1.0
 
-      // In normalized coords, y increases downward. Hands below shoulder + 0.45 are resting in lap/desk.
       const lActive = results.leftHandLandmarks && lWristY < shoulderY + 0.45
       const rActive = results.rightHandLandmarks && rWristY < shoulderY + 0.45
       return Boolean(lActive || rActive)
@@ -66,6 +104,8 @@ function measureHandMotion(landmarks, prevPoints) {
 export function useSignPipeline({
   videoRef,
   canvasRef,
+  mirrorCanvasRef = null,
+  showSkeletonRef = null,
   holisticRef,
   modelRef,
   labelsRef,
@@ -82,14 +122,26 @@ export function useSignPipeline({
   }, [onPrediction])
 
   useEffect(() => {
-    if (!enabled) return
+    const stats = statsRef.current
+    if (!enabled) {
+      stats.fps = 0
+      stats.handsVisible = 0
+      stats.leftVisible = false
+      stats.rightVisible = false
+      stats.motionLabel = '—'
+      stats.topLabel = 'Waiting for ASL sign'
+      stats.topConfidence = 0
+      stats.predSource = 'Idle'
+      stats.timeline.fill(0)
+      return
+    }
 
     const video = videoRef.current
     const canvas = canvasRef.current
+    if (!video || !canvas) return
     const ctx = canvas.getContext('2d')
-    const stats = statsRef.current
 
-    // Offscreen downscaling canvas: caps MediaPipe input at 480x360 so 720p/1080p webcams don't choke CPU
+    // Offscreen downscaling canvas caps MediaPipe input at 480x360 so 720p/1080p webcams don't choke CPU
     const procCanvas = document.createElement('canvas')
     const procCtx = procCanvas.getContext('2d', { willReadFrequently: false })
 
@@ -107,7 +159,6 @@ export function useSignPipeline({
     let lastSample = 0
     let framesSinceInference = 0
 
-    // Hand motion & signing-space grace tracking to reject resting hands without cutting off sign endings
     let prevRightPoints = null
     let prevLeftPoints = null
     let smoothedMotion = 0
@@ -128,19 +179,21 @@ export function useSignPipeline({
         stats.inferenceMs = stats.inferenceMs ? stats.inferenceMs * 0.8 + ms * 0.2 : ms
 
         const inSigningSpace = signingSpaceGrace > 0
-        const motionThreshold = activeConfig.motionThreshold ?? 0.0025
+        const motionThreshold = activeConfig.motionThreshold ?? 0.001
         const isMoving = smoothedMotion > motionThreshold
 
         if (!inSigningSpace) {
           emaProbs = null
           stats.probs = probs
           stats.labels = labelsRef.current
+          stats.topLabel = 'Hands lowered'
+          stats.topConfidence = 0
+          stats.predSource = 'Idle'
           onPredictionRef.current?.(null, performance.now())
           return
         }
 
-        // Smooth probability distributions across consecutive windows to suppress single-window jitter
-        const alpha = activeConfig.emaAlpha ?? 0.55
+        const alpha = activeConfig.emaAlpha ?? 0.70
         if (!emaProbs || emaProbs.length !== probs.length) {
           emaProbs = new Float32Array(probs)
         } else {
@@ -154,11 +207,23 @@ export function useSignPipeline({
         stats.labels = labelsRef.current
 
         const { best, bestProb, margin } = top2Margin(emaProbs)
-        const minMargin = activeConfig.minMargin ?? CONFIG.minMargin ?? 0.08
+        const minMargin = activeConfig.minMargin ?? CONFIG.minMargin ?? 0.07
+        const rawLabel = labelsRef.current[best]
+        const idleLabel = activeConfig.idleLabel
+
+        if (idleLabel && rawLabel === idleLabel) {
+          stats.topLabel = 'Idle / no sign'
+          stats.topConfidence = Math.round(bestProb * 100)
+          stats.predSource = 'Idle'
+        } else {
+          stats.topLabel = prettyLabel(rawLabel)
+          stats.topConfidence = Math.round(bestProb * 100)
+          stats.predSource = isMoving && margin >= minMargin ? activeConfig.shortName || 'ONNX CPU' : 'Analyzing'
+        }
 
         if (isMoving && margin >= minMargin) {
           onPredictionRef.current?.(
-            { label: labelsRef.current[best], confidence: bestProb, margin, probs: emaProbs },
+            { label: rawLabel, confidence: bestProb, margin, probs: emaProbs },
             performance.now()
           )
         } else {
@@ -174,7 +239,6 @@ export function useSignPipeline({
     const holistic = holisticRef.current
     if (!holistic) return
 
-    // Holistic is asynchronous. Register the callback.
     holistic.onResults((results) => {
       if (disposed) return
 
@@ -182,21 +246,27 @@ export function useSignPipeline({
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height)
 
-      // Lightweight hand landmark dots for real-time visual tracking feedback
-      if (results.leftHandLandmarks) {
-        ctx.fillStyle = '#38bdf8'
-        for (const lm of results.leftHandLandmarks) {
-          ctx.beginPath()
-          ctx.arc(lm.x * canvas.width, lm.y * canvas.height, 3.5, 0, 2 * Math.PI)
-          ctx.fill()
+      const showSkeleton = showSkeletonRef ? showSkeletonRef.current : true
+      if (showSkeleton) {
+        if (results.leftHandLandmarks) {
+          drawHandSkeleton(ctx, results.leftHandLandmarks, '#7fd1ff', canvas.width, canvas.height)
+        }
+        if (results.rightHandLandmarks) {
+          drawHandSkeleton(ctx, results.rightHandLandmarks, '#c9ed78', canvas.width, canvas.height)
         }
       }
-      if (results.rightHandLandmarks) {
-        ctx.fillStyle = '#34d399'
-        for (const lm of results.rightHandLandmarks) {
-          ctx.beginPath()
-          ctx.arc(lm.x * canvas.width, lm.y * canvas.height, 3.5, 0, 2 * Math.PI)
-          ctx.fill()
+      ctx.restore()
+
+      // Mirror snapshot canvas for AI Recognition / Learning secondary tabs when visible
+      const mirror = mirrorCanvasRef?.current
+      if (mirror && mirror.offsetParent !== null) {
+        if (mirror.width !== canvas.width || mirror.height !== canvas.height) {
+          mirror.width = canvas.width
+          mirror.height = canvas.height
+        }
+        const mctx = mirror.getContext('2d')
+        if (mctx) {
+          mctx.drawImage(canvas, 0, 0)
         }
       }
 
@@ -207,25 +277,32 @@ export function useSignPipeline({
         signingSpaceGrace--
       }
 
-      // Track wrist & fingertip movement across frames to estimate gesture motion
       const rightRes = measureHandMotion(results.rightHandLandmarks, prevRightPoints)
       prevRightPoints = rightRes.points
       const leftRes = measureHandMotion(results.leftHandLandmarks, prevLeftPoints)
       prevLeftPoints = leftRes.points
       const currentMotion = Math.max(rightRes.motion, leftRes.motion)
 
-      // Smooth peak motion with gentle decay: retains gesture momentum while finishing a held pose
       smoothedMotion = Math.max(smoothedMotion * 0.94, currentMotion)
 
       const hands = encodeFrame(results, frame, activeConfig.id)
       const activeHands = hands > 0 && (inSigningSpaceNow || signingSpaceGrace >= 5)
       buffer.push(frame, activeHands, performance.now())
+
       stats.handsVisible = hands
+      stats.leftVisible = Boolean(results.leftHandLandmarks)
+      stats.rightVisible = Boolean(results.rightHandLandmarks)
+      stats.motionLabel = hands === 0
+        ? '—'
+        : currentMotion > 0.015
+          ? 'Signing'
+          : smoothedMotion > (activeConfig.motionThreshold ?? 0.001)
+            ? 'Steady'
+            : 'Resting'
       buffer.timeline(stats.timeline)
 
       framesSinceInference++
       const baseStride = activeConfig.inferenceStride || CONFIG.inferenceStride
-      // Run on every frame when FPS is low on battery so signs commit immediately
       const stride = stats.fps > 0 && stats.fps < 14 ? 1 : baseStride
       const minPresence = activeConfig.minHandPresence ?? CONFIG.minHandPresence
 
@@ -233,13 +310,15 @@ export function useSignPipeline({
         if (buffer.presenceRatio() < minPresence) {
           framesSinceInference = 0
           emaProbs = null
+          stats.topLabel = hands > 0 ? 'Raise hands higher' : 'Waiting for ASL sign'
+          stats.topConfidence = 0
+          stats.predSource = 'Idle'
           onPredictionRef.current?.(null, performance.now())
         } else if (!inferring && modelRef.current) {
           framesSinceInference = 0
           runInference()
         }
       }
-      ctx.restore()
     })
 
     const loop = () => {
@@ -248,7 +327,6 @@ export function useSignPipeline({
 
       if (!processing && video.readyState >= 2) {
         const now = performance.now()
-        // Cap 60Hz cameras around ~30Hz (24ms floor avoids 28ms vs 33ms VSync frame drops)
         if (video.currentTime !== lastVideoTime && now - lastSample >= 24) {
           lastVideoTime = video.currentTime
           if (lastSample) {
@@ -297,7 +375,7 @@ export function useSignPipeline({
       cancelAnimationFrame(rafId)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
     }
-  }, [enabled, videoRef, canvasRef, holisticRef, modelRef, labelsRef, activeConfig])
+  }, [enabled, videoRef, canvasRef, mirrorCanvasRef, showSkeletonRef, holisticRef, modelRef, labelsRef, activeConfig])
 
   return { statsRef }
 }

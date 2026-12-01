@@ -22,3 +22,4 @@ dataset/
 # OS
 .DS_Store
 Thumbs.db
+friends frontend/

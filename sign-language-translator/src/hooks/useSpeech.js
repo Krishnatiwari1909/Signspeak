@@ -6,9 +6,20 @@ export function useSpeech({ lang = 'en-US' } = {}) {
   const [enabled, setEnabled] = useState(false)
   const enabledRef = useRef(false) // keeps speak() referentially stable
 
+  const speakNow = useCallback(
+    (text) => {
+      if (!supported || !text) return
+      window.speechSynthesis.cancel()
+      const utterance = new SpeechSynthesisUtterance(text)
+      utterance.lang = lang
+      window.speechSynthesis.speak(utterance)
+    },
+    [lang]
+  )
+
   const speak = useCallback(
     (text) => {
-      if (!supported || !enabledRef.current) return
+      if (!supported || !enabledRef.current || !text) return
       const utterance = new SpeechSynthesisUtterance(text)
       utterance.lang = lang
       window.speechSynthesis.speak(utterance) // the browser queues utterances in order
@@ -26,8 +37,6 @@ export function useSpeech({ lang = 'en-US' } = {}) {
     enabledRef.current = next
     setEnabled(next)
     if (next) {
-      // Runs inside a click handler, which satisfies the browser's user-activation rule.
-      // Without a user gesture first, Chrome and Safari silently refuse to speak.
       speak('Voice on')
     } else {
       cancel()
@@ -36,5 +45,5 @@ export function useSpeech({ lang = 'en-US' } = {}) {
 
   useEffect(() => cancel, [cancel])
 
-  return { supported, enabled, toggle, speak, cancel }
+  return { supported, enabled, toggle, speak, speakNow, cancel }
 }

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { synthesizeLocalSentence } from '../src/lib/grammar.js'
+import { englishToAslGloss, synthesizeLocalSentence } from '../src/lib/grammar.js'
+import { buildAslDictionary } from '../src/lib/aslDictionary.js'
 
 test('synthesizeLocalSentence handles empty or idle tokens', () => {
   assert.equal(synthesizeLocalSentence([]), '')
@@ -67,4 +68,18 @@ test('synthesizeLocalSentence conjugates GISLR verbs, copulas, negation, and tim
   assert.equal(synthesizeLocalSentence(['YESTERDAY', 'I', 'GO', 'HOME']), 'I went home yesterday.')
   assert.equal(synthesizeLocalSentence(['HOW', 'YOU']), 'How are you?')
   assert.doesNotMatch(synthesizeLocalSentence(['I', 'WANT', 'HOT', 'PIZZA', 'TOMORROW']), /[()]/)
+})
+
+test('englishToAslGloss converts English text to ASL gloss order', () => {
+  const res = englishToAslGloss('Are you going to school tomorrow?')
+  assert.equal(res.gloss, 'TOMORROW + YOU + GOING + SCHOOL')
+  const q = englishToAslGloss('Where is the water?')
+  assert.equal(q.gloss, 'WATER + WHERE')
+})
+
+test('buildAslDictionary merges curated signs and active model vocabulary without _idle', () => {
+  const dict = buildAslDictionary(['HELLO', 'WATER', 'ZEBRA', '_idle'], 'Google 250')
+  assert.ok(dict.some((d) => d.label === 'HELLO'))
+  assert.ok(dict.some((d) => d.label === 'ZEBRA'))
+  assert.ok(!dict.some((d) => d.label === '_idle'))
 })

@@ -693,3 +693,37 @@ Output ONLY the translated English sentence, with no commentary, quotation marks
     return synthesizeLocalSentence(glosses)
   }
 }
+
+const ENGLISH_STOPWORDS = new Set([
+  'IS', 'AM', 'ARE', 'WAS', 'WERE', 'BE', 'BEEN',
+  'THE', 'A', 'AN', 'TO', 'DO', 'DOES', 'DID', 'OF', 'AT',
+])
+
+/**
+ * Converts a typed or spoken English sentence into ASL gloss order
+ * (Time -> Topic/Subject -> Object -> Verb -> WH-Question) for two-way chat.
+ */
+export function englishToAslGloss(text) {
+  const cleaned = String(text || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s]/g, ' ')
+    .trim()
+  if (!cleaned) return { tokens: [], gloss: '' }
+
+  const rawTokens = cleaned.split(/\s+/).filter((t) => t && !ENGLISH_STOPWORDS.has(t))
+  const time = []
+  const wh = []
+  const neg = []
+  const body = []
+
+  for (const t of rawTokens) {
+    const role = WORD_ROLES[t]
+    if (role?.type === 'time') time.push(t)
+    else if (role?.type === 'question') wh.push(t)
+    else if (role?.type === 'neg') neg.push(t)
+    else body.push(t)
+  }
+
+  const ordered = [...time, ...body, ...neg, ...wh]
+  return { tokens: ordered, gloss: ordered.join(' + ') }
+}

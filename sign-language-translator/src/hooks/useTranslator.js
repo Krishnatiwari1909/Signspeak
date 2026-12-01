@@ -11,13 +11,13 @@ const AUTO_TRANSLATE_DELAY_MS = CONFIG.autoTranslateDelayMs || 2200 // 2.2s paus
 /**
  * Turns model predictions into real-time words or complete, grammatically-correct sentences.
  */
-export function useTranslator(activeConfig = CONFIG) {
+export function useTranslator(activeConfig = CONFIG, { onSentenceCommitted } = {}) {
   const speech = useSpeech()
   const [mode, setMode] = useState('sentence') // 'sentence' | 'live'
   const [words, setWords] = useState([]) // [{ id, text }]
   const [sentences, setSentences] = useState([]) // [{ id, text, glosses }]
   const [activeGlosses, setActiveGlosses] = useState([]) // Current in-progress sentence glosses
-  const [countdown, setCountdown] = useState(null) // e.g. "3.5" seconds remaining
+  const [countdown, setCountdown] = useState(null) // e.g. "2.2" seconds remaining
   const [threshold, setThreshold] = useState(activeConfig.minConfidence ?? CONFIG.minConfidence)
   const [apiKey, setApiKey] = useState('')
   const [isTranslating, setIsTranslating] = useState(false)
@@ -25,6 +25,7 @@ export function useTranslator(activeConfig = CONFIG) {
   const modeRef = useRef(mode)
   const thresholdRef = useRef(threshold)
   const speakRef = useRef(speech.speak)
+  const onSentenceRef = useRef(onSentenceCommitted)
   const apiKeyRef = useRef(apiKey)
   const activeConfigRef = useRef(activeConfig)
   const activeGlossesRef = useRef([])
@@ -47,6 +48,10 @@ export function useTranslator(activeConfig = CONFIG) {
     activeConfigRef.current = activeConfig
     setThreshold(activeConfig.minConfidence ?? CONFIG.minConfidence)
   }, [activeConfig])
+
+  useEffect(() => {
+    onSentenceRef.current = onSentenceCommitted
+  }, [onSentenceCommitted])
 
   useEffect(() => {
     modeRef.current = mode
@@ -91,6 +96,7 @@ export function useTranslator(activeConfig = CONFIG) {
           { id, text: sentenceText, glosses: glossesToTranslate },
         ].slice(-MAX_ITEMS))
 
+        onSentenceRef.current?.(sentenceText, glossesToTranslate)
         // Speak the completed grammatical sentence
         speakRef.current(sentenceText)
       }
@@ -117,14 +123,17 @@ export function useTranslator(activeConfig = CONFIG) {
   }, [clearCountdown, finishSentence])
 
   const undoLastSign = useCallback(() => {
-    if (activeGlossesRef.current.length === 0) return
-    activeGlossesRef.current = activeGlossesRef.current.slice(0, -1)
-    setActiveGlosses([...activeGlossesRef.current])
+    if (activeGlossesRef.current.length > 0) {
+      activeGlossesRef.current = activeGlossesRef.current.slice(0, -1)
+      setActiveGlosses([...activeGlossesRef.current])
 
-    if (activeGlossesRef.current.length === 0) {
-      clearCountdown()
-    } else {
-      startOrResetCountdown()
+      if (activeGlossesRef.current.length === 0) {
+        clearCountdown()
+      } else {
+        startOrResetCountdown()
+      }
+    } else if (modeRef.current === 'live') {
+      setWords((prev) => prev.slice(0, -1))
     }
   }, [clearCountdown, startOrResetCountdown])
 
