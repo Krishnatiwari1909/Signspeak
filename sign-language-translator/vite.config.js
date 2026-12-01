@@ -14,6 +14,9 @@ function installedVersion(pkg) {
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  optimizeDeps: {
+    exclude: ['onnxruntime-web'],
+  },
   define: {
     __MEDIAPIPE_VERSION__: JSON.stringify(installedVersion('@mediapipe/tasks-vision')),
   },

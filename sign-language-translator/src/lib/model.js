@@ -1,15 +1,17 @@
-import * as tf from '@tensorflow/tfjs'
-import * as ort from 'onnxruntime-web'
+import * as ort from 'onnxruntime-web/wasm'
+import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 
-// Configure ONNX Runtime Web: point WASM loader to CDN
+// Configure ONNX Runtime Web: local WASM CPU SIMD + background Web Worker (proxy)
+// so neural inference never blocks the browser camera/UI thread.
 if (typeof window !== 'undefined') {
-  ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/'
-  // Single thread execution for universal browser compatibility (avoids SharedArrayBuffer COOP/COEP requirement)
+  ort.env.wasm.wasmPaths = { wasm: wasmUrl }
   ort.env.wasm.numThreads = 1
+  ort.env.wasm.proxy = true
 }
 
 export async function initBackend(modelConfig) {
   if (modelConfig.type === 'tfjs') {
+    const tf = await import('@tensorflow/tfjs')
     await tf.ready()
     return tf.getBackend() || 'tfjs'
   }
@@ -31,7 +33,6 @@ export async function loadLabels(modelConfig) {
 export async function loadSignModel(modelConfig) {
   if (modelConfig.type === 'onnx') {
     try {
-      // Fetch binary model buffer directly to avoid ORT path resolution quirks
       const res = await fetch(modelConfig.modelUrl)
       if (!res.ok) {
         throw new Error(`Failed to fetch model binary from ${modelConfig.modelUrl} (HTTP ${res.status})`)
@@ -45,19 +46,23 @@ export async function loadSignModel(modelConfig) {
       return {
         type: 'onnx',
         session,
-        source: 'Google GISLR (ONNX)',
-        dispose: () => {},
+        source: modelConfig.shortName || 'ONNX Model',
+        dispose: () => {
+          session.release?.().catch(() => { })
+        },
       }
     } catch (err) {
       throw new Error(`Failed to load ONNX model ${modelConfig.modelUrl}: ${err?.message}`)
     }
   } else {
     try {
+      const tf = await import('@tensorflow/tfjs')
       const model = await tf.loadLayersModel(modelConfig.modelUrl)
       return {
         type: 'tfjs',
+        tf,
         model,
-        source: 'Conversational 100 (TFJS)',
+        source: modelConfig.shortName || 'TFJS Model',
         dispose: () => model.dispose(),
       }
     } catch (err) {
@@ -72,6 +77,7 @@ export async function warmUp(modelMeta, modelConfig) {
     dummy.fill(0.5)
     await predictSequence(modelMeta, dummy, modelConfig)
   } else {
+    const { tf } = modelMeta
     const inputTensor = tf.zeros([1, modelConfig.windowSize, modelConfig.numLandmarks, 3], 'float32')
     const out = modelMeta.model.predict(inputTensor)
     out.dataSync()
@@ -103,7 +109,7 @@ function softmax(logits) {
 
 /**
  * Predicts the ASL sign for a temporal window of frames.
- * 
+ *
  * @param {Object} modelMeta Loaded model metadata (ONNX session or TFJS model).
  * @param {Float32Array} sequence Chronological flat array of feature frames.
  * @param {Object} modelConfig Model configuration object.
@@ -112,12 +118,17 @@ function softmax(logits) {
 export async function predictSequence(modelMeta, sequence, modelConfig) {
   if (modelMeta.type === 'onnx') {
     const session = modelMeta.session
-    const inputTensor = new ort.Tensor('float32', sequence, [modelConfig.windowSize, modelConfig.numLandmarks, 3])
+    const shape =
+      modelConfig.id === 'gislr'
+        ? [modelConfig.windowSize, modelConfig.numLandmarks, 3]
+        : [1, modelConfig.windowSize, modelConfig.numLandmarks, 3]
+    const inputTensor = new ort.Tensor('float32', sequence, shape)
     const feeds = { [session.inputNames[0]]: inputTensor }
     const results = await session.run(feeds)
-    const logits = results[session.outputNames[0]].data
-    return softmax(logits)
+    const raw = results[session.outputNames[0]].data
+    return modelConfig.outputIsLogits === false ? raw : softmax(raw)
   } else {
+    const { tf } = modelMeta
     const inputTensor = tf.tensor(sequence, [1, modelConfig.windowSize, modelConfig.numLandmarks, 3], 'float32')
     const outputTensor = modelMeta.model.predict(inputTensor)
     try {

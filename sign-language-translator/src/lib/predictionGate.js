@@ -13,6 +13,8 @@
  *      while a sign that is still lingering in the window doesn't fire twice.
  */
 export function createPredictionGate({ votesRequired, cooldownMs, onCommit }) {
+  let reqVotes = votesRequired
+  let cdMs = cooldownMs
   let candidate = null
   let votes = 0
   let lastCommitted = null
@@ -20,6 +22,17 @@ export function createPredictionGate({ votesRequired, cooldownMs, onCommit }) {
   let released = true
 
   return {
+    configure({ votesRequired: nextVotes, cooldownMs: nextCooldown }) {
+      if (typeof nextVotes === 'number' && nextVotes >= 1) reqVotes = nextVotes
+      if (typeof nextCooldown === 'number' && nextCooldown >= 0) cdMs = nextCooldown
+    },
+    reset() {
+      candidate = null
+      votes = 0
+      lastCommitted = null
+      lockedUntil = 0
+      released = true
+    },
     update(label, confidence, now) {
       if (label == null) {
         candidate = null
@@ -36,9 +49,9 @@ export function createPredictionGate({ votesRequired, cooldownMs, onCommit }) {
         votes = 1
       }
 
-      if (votes >= votesRequired && (label !== lastCommitted || released)) {
+      if (votes >= reqVotes && (label !== lastCommitted || released)) {
         lastCommitted = label
-        lockedUntil = now + cooldownMs
+        lockedUntil = now + cdMs
         released = false
         candidate = null
         votes = 0

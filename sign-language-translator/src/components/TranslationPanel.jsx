@@ -146,7 +146,7 @@ export default function TranslationPanel({
 
             {activeGlosses.length === 0 ? (
               <p className="text-sm text-slate-400 italic">
-                Perform signs one after another to compose a full sentence (e.g. <span className="text-sky-300 font-semibold font-mono">HELLO</span> + <span className="text-sky-300 font-semibold font-mono">FRIEND</span>). When done, pause for 3.5s or press <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-slate-300 font-sans border border-slate-700">Space</kbd> to translate.
+                Perform signs one after another to compose a full sentence (e.g. <span className="text-sky-300 font-semibold font-mono">HELLO</span> + <span className="text-sky-300 font-semibold font-mono">FRIEND</span>). When done, pause for 2.2s or press <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-slate-300 font-sans border border-slate-700">Space</kbd> to translate.
               </p>
             ) : (
               <div className="flex flex-wrap items-center gap-2">

@@ -25,6 +25,7 @@ export function useHolistic() {
         })
 
         holistic.setOptions({
+          useCpuInference: true,
           modelComplexity: 0,
           smoothLandmarks: true,
           enableSegmentation: false,

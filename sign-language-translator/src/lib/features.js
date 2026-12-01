@@ -93,7 +93,7 @@ export function encodeFrameConversational(results, out) {
     const rShoulder = results.poseLandmarks[12]
     originX = (lShoulder.x + rShoulder.x) / 2.0
     originY = (lShoulder.y + rShoulder.y) / 2.0
-    originZ = (lShoulder.z + rShoulder.z) / 2.0
+    originZ = ((lShoulder.z || 0) + (rShoulder.z || 0)) / 2.0
 
     const dx = rShoulder.x - lShoulder.x
     const dy = rShoulder.y - lShoulder.y
@@ -159,10 +159,10 @@ export function encodeFrameConversational(results, out) {
 }
 
 /**
- * Dispatches frame encoding to the appropriate feature extractor based on output length or model type.
+ * Dispatches frame encoding to the appropriate feature extractor based on model id or output length.
  */
-export function encodeFrame(results, out, modelType) {
-  if (modelType === 'onnx' || (!modelType && out.length === 1629)) {
+export function encodeFrame(results, out, modelIdOrType) {
+  if (modelIdOrType === 'gislr' || out.length === 1629) {
     return encodeFrameGISLR(results, out)
   }
   return encodeFrameConversational(results, out)

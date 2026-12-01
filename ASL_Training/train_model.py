@@ -121,8 +121,19 @@ target_tfjs_dir = os.path.abspath('../sign-language-translator/public/models/asl
 print(f"\nExporting model to TensorFlow.js at: {target_tfjs_dir}...")
 os.makedirs(target_tfjs_dir, exist_ok=True)
 
-# Convert and save
+# Convert and save TensorFlow.js
 keras_h5_conversion.save_keras_model(model, target_tfjs_dir)
+
+# Export CPU-optimized ONNX model alongside TFJS
+try:
+    import tf2onnx
+    spec = (tf.TensorSpec((1, WINDOW_SIZE, NUM_LANDMARKS, COORDS), tf.float32, name='input'),)
+    model_proto, _ = tf2onnx.convert.from_keras(model, input_signature=spec, opset=13)
+    with open(os.path.join(target_tfjs_dir, 'model.onnx'), 'wb') as f:
+        f.write(model_proto.SerializeToString())
+    print("Also exported ONNX CPU model to public/models/asl/model.onnx!")
+except Exception as onnx_err:
+    print(f"Skipping ONNX export ({onnx_err})")
 
 # Copy labels.json to frontend models folder
 shutil.copy('labels.json', os.path.join(target_tfjs_dir, 'labels.json'))

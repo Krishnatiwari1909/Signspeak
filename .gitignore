@@ -17,6 +17,7 @@ videos/
 dataset/
 *.mp4
 *.avi
+*.zip
 
 # OS
 .DS_Store

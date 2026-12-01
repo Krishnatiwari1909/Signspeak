@@ -55,6 +55,39 @@ test('FrameBuffer.clear empties the window', () => {
   assert.equal(buf.presenceRatio(), 0)
 })
 
+test('FrameBuffer.snapshotResampled stretches low-FPS frames with linear interpolation', () => {
+  const buf2 = new FrameBuffer(10, 1)
+  for (let i = 0; i < 10; i++) {
+    buf2.push([i], true, 1000 + i * 200) // span = 1800ms; cutoff for 1000ms = 1800ms -> indices 4..9
+  }
+  const snap2 = Array.from(buf2.snapshotResampled(1000))
+  assert.equal(snap2.length, 10)
+  assert.equal(snap2[0], 4)
+  assert.equal(snap2[9], 9)
+  // Smoothly interpolated intermediate frames (not flat nearest-neighbor duplicates)
+  assert.ok(snap2[1] > 4 && snap2[1] < 5)
+  assert.ok(snap2[8] > 8 && snap2[8] < 9)
+})
+
+test('FrameBuffer.snapshotResampled preserves NaN markers and trims leading empty frames', () => {
+  const buf = new FrameBuffer(10, 2)
+  // 4 leading no-hand frames with NaN in dim 1, then 6 active hand frames with values 0..5
+  for (let i = 0; i < 4; i++) {
+    buf.push([0, Number.NaN], false, 1000 + i * 100)
+  }
+  for (let i = 0; i < 6; i++) {
+    buf.push([i * 10, i === 0 ? Number.NaN : i * 2], true, 1400 + i * 100)
+  }
+  const snap = buf.snapshotResampled(1100)
+  assert.equal(snap.length, 20)
+  // First active frame was trimmed to start at value 0 and end at value 50
+  assert.equal(snap[0], 0)
+  assert.equal(snap[18], 50)
+  // NaN in frame 0 col 1 must not corrupt later interpolated frames
+  assert.ok(Number.isNaN(snap[1]))
+  assert.ok(Number.isFinite(snap[19]))
+})
+
 /* ---------- feature encoding ---------- */
 
 test('feature dimensions are consistent', () => {
@@ -96,6 +129,24 @@ test('encodeFrame centers landmarks around the shoulders', () => {
   // lHand index in out: Pose is 33*3=99. lHand starts at 99.
   // First lHand x should be 0.7 - 0.6 = 0.1. (with floating point tolerance)
   assert.ok(Math.abs(out[99] - 0.1) < 1e-5)
+})
+
+test('encodeFrame routes conversational model (even on ONNX runtime) to shoulder-centered 135-landmark layout', () => {
+  const out = new Float32Array(FEATURE_DIM)
+  const pose = makeLandmarks(33)
+  pose[11] = { x: 0.6, y: 0.5, z: 0 }
+  pose[12] = { x: 0.6, y: 0.5, z: 0 }
+  const rHand = makeLandmarks(21, 0.1) // x = 0.6
+  const face = makeLandmarks(60, -0.3) // x = 0.2
+
+  const hands = encodeFrame(
+    { poseLandmarks: pose, rightHandLandmarks: rHand, faceLandmarks: face },
+    out,
+    'conversational'
+  )
+  assert.equal(hands, 1)
+  // Pose landmark 0 is at index 0 (0.5 - 0.6 = -0.1), NOT face landmark 0 (0.2)
+  assert.ok(Math.abs(out[0] - -0.1) < 1e-5)
 })
 
 /* ---------- prediction gate ---------- */
@@ -156,6 +207,13 @@ test('gate allows a different word right after the cooldown without a pause', ()
   ;[0, 100, 200].forEach((t) => gate.update('HELLO', 0.9, t))
   ;[1500, 1600, 1700].forEach((t) => gate.update('YES', 0.9, t))
   assert.deepEqual(commits, ['HELLO', 'YES'])
+})
+
+test('gate.configure updates votesRequired dynamically', () => {
+  const { gate, commits } = makeGate({ votesRequired: 3 })
+  gate.configure({ votesRequired: 1, cooldownMs: 500 })
+  gate.update('HELLO', 0.9, 0)
+  assert.deepEqual(commits, ['HELLO'])
 })
 
 /* ---------- prediction helpers ---------- */

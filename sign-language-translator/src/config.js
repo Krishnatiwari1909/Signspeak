@@ -20,31 +20,37 @@ export const AVAILABLE_MODELS = {
     modelUrl: `${BASE_URL}models/gislr/model.onnx`,
     labelsUrl: `${BASE_URL}models/gislr/labels.json`,
     idleLabel: null,
-    minConfidence: 0.40, // Decisive threshold for 250 classes (uniform chance is 0.4%)
-    minMargin: 0.06,     // Required margin between top-1 and top-2 candidate
-    minHandPresence: 0.35, // 35% of frames have hand visible
+    outputIsLogits: true,
+    minConfidence: 0.28, // Decisive threshold for 250 classes (uniform chance is 0.4%)
+    minMargin: 0.07,     // Required margin between top-1 and top-2 candidate
+    minHandPresence: 0.38, // ~11 active frames so signs commit quickly without long holds
+    motionThreshold: 0.001,
+    emaAlpha: 0.70,
     votesRequired: 2,
-    cooldownMs: 800,
-    inferenceStride: 3,
+    cooldownMs: 450,
+    inferenceStride: 2,
   },
   conversational: {
     id: 'conversational',
     name: 'Top 100 Conversational (Custom Bi-GRU)',
     shortName: 'Conversational 100',
-    description: '100 high-utility daily conversational signs + _idle class, ultra-lightweight 817 KB.',
-    type: 'tfjs',
+    description: '100 high-utility daily conversational signs + _idle class, ultra-lightweight 848 KB ONNX CPU.',
+    type: 'onnx',
     numLandmarks: 135,
     featureDim: 135 * 3, // 405 floats per frame
     windowSize: 30,
-    modelUrl: `${BASE_URL}models/asl/model.json?v=100`,
+    modelUrl: `${BASE_URL}models/asl/model.onnx?v=100`,
     labelsUrl: `${BASE_URL}models/asl/labels.json?v=100`,
     idleLabel: '_idle',
-    minConfidence: 0.45,
+    outputIsLogits: false,
+    minConfidence: 0.35,
     minMargin: 0.08,
-    minHandPresence: 0.35,
+    minHandPresence: 0.38,
+    motionThreshold: 0.0008,
+    emaAlpha: 0.70,
     votesRequired: 2,
-    cooldownMs: 700,
-    inferenceStride: 3,
+    cooldownMs: 450,
+    inferenceStride: 2,
   },
 }
 
@@ -52,6 +58,6 @@ export const DEFAULT_MODEL_ID = 'gislr'
 
 export const CONFIG = {
   sampleIntervalMs: 33, // Target ~30Hz sampling
-  autoTranslateDelayMs: 3500, // 3.5 seconds pause before auto-translating full sentence
+  autoTranslateDelayMs: 2200, // 2.2 seconds pause before auto-translating full sentence
   ...AVAILABLE_MODELS[DEFAULT_MODEL_ID],
 }

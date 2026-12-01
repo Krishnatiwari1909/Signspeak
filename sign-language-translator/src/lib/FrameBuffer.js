@@ -8,6 +8,7 @@ export class FrameBuffer {
     this.featureDim = featureDim
     this.data = new Float32Array(windowSize * featureDim)
     this.presence = new Uint8Array(windowSize) // 1 if that frame contained a hand
+    this.timestamps = new Float64Array(windowSize)
     this.head = 0 // index the next frame will be written to (= oldest frame once full)
     this.size = 0
   }
@@ -16,9 +17,10 @@ export class FrameBuffer {
     return this.size === this.windowSize
   }
 
-  push(frame, hasHands) {
+  push(frame, hasHands, timestamp = 0) {
     this.data.set(frame, this.head * this.featureDim)
     this.presence[this.head] = hasHands ? 1 : 0
+    this.timestamps[this.head] = timestamp
     this.head = (this.head + 1) % this.windowSize
     if (this.size < this.windowSize) this.size++
   }
@@ -48,6 +50,115 @@ export class FrameBuffer {
   }
 
   /**
+   * Returns a windowSize-frame snapshot normalized to `targetWindowMs` (~1.1s),
+   * trimming leading empty-hand frames and using NaN-safe linear interpolation.
+   * Preserves sign pacing at low FPS and avoids zero-velocity plateaus from
+   * frame duplication while keeping NaN missing-landmark markers intact.
+   */
+  snapshotResampled(targetWindowMs = 1100) {
+    if (!this.isFull) return this.snapshot()
+
+    const newestIdx = (this.head - 1 + this.windowSize) % this.windowSize
+    const oldestIdx = this.head
+    const newestTs = this.timestamps[newestIdx]
+    const oldestTs = this.timestamps[oldestIdx]
+    const hasTimestamps = newestTs > 0 && oldestTs > 0 && newestTs > oldestTs
+    const timeStretched = hasTimestamps && newestTs - oldestTs > targetWindowMs * 1.15
+
+    let selected = []
+    if (timeStretched) {
+      const cutoff = newestTs - targetWindowMs
+      for (let k = 0; k < this.windowSize; k++) {
+        const idx = (this.head + k) % this.windowSize
+        if (this.timestamps[idx] >= cutoff) {
+          selected.push(idx)
+        }
+      }
+      if (selected.length < Math.min(5, this.windowSize)) {
+        selected = []
+      }
+    }
+
+    if (selected.length === 0) {
+      for (let k = 0; k < this.windowSize; k++) {
+        selected.push((this.head + k) % this.windowSize)
+      }
+    }
+
+    // Trim leading frames where hands are absent so active gestures start cleanly at frame 0
+    let firstActive = -1
+    for (let i = 0; i < selected.length; i++) {
+      if (this.presence[selected[i]]) {
+        firstActive = i
+        break
+      }
+    }
+    const minActive = Math.min(this.windowSize, Math.max(5, Math.ceil(this.windowSize * 0.4)))
+    if (firstActive >= 2 && selected.length - firstActive >= minActive) {
+      selected = selected.slice(firstActive)
+    }
+
+    if (!timeStretched && selected.length === this.windowSize) {
+      return this.snapshot()
+    }
+
+    const dim = this.featureDim
+    const out = new Float32Array(this.windowSize * dim)
+    const count = selected.length
+    if (count === 1) {
+      const src = selected[0] * dim
+      const single = this.data.subarray(src, src + dim)
+      for (let k = 0; k < this.windowSize; k++) {
+        out.set(single, k * dim)
+      }
+      return out
+    }
+
+    const tStart = this.timestamps[selected[0]]
+    const tEnd = this.timestamps[selected[count - 1]]
+    const useTsInterp = hasTimestamps && tEnd > tStart
+
+    let ptr = 0
+    for (let k = 0; k < this.windowSize; k++) {
+      const u = this.windowSize > 1 ? k / (this.windowSize - 1) : 0
+      let alpha = 0
+
+      if (useTsInterp) {
+        const targetT = tStart + u * (tEnd - tStart)
+        while (ptr + 1 < count - 1 && this.timestamps[selected[ptr + 1]] <= targetT) {
+          ptr++
+        }
+        const t0 = this.timestamps[selected[ptr]]
+        const t1 = this.timestamps[selected[ptr + 1]]
+        alpha = t1 > t0 ? Math.max(0, Math.min(1, (targetT - t0) / (t1 - t0))) : 0
+      } else {
+        const exact = u * (count - 1)
+        ptr = Math.min(count - 2, Math.floor(exact))
+        alpha = exact - ptr
+      }
+
+      const outBase = k * dim
+      if (alpha <= 1e-6) {
+        const base0 = selected[ptr] * dim
+        out.set(this.data.subarray(base0, base0 + dim), outBase)
+      } else if (alpha >= 1 - 1e-6) {
+        const base1 = selected[ptr + 1] * dim
+        out.set(this.data.subarray(base1, base1 + dim), outBase)
+      } else {
+        const base0 = selected[ptr] * dim
+        const base1 = selected[ptr + 1] * dim
+        const oneMinus = 1 - alpha
+        for (let j = 0; j < dim; j++) {
+          const a = this.data[base0 + j]
+          const b = this.data[base1 + j]
+          out[outBase + j] = Number.isNaN(a) || Number.isNaN(b) ? (alpha < 0.5 ? a : b) : a * oneMinus + b * alpha
+        }
+      }
+    }
+    return out
+  }
+
+  /**
    * Per-frame state in chronological order, for UI display:
    * 0 = empty slot, 1 = frame without hands, 2 = frame with hands.
    */
@@ -63,6 +174,7 @@ export class FrameBuffer {
   clear() {
     this.data.fill(0)
     this.presence.fill(0)
+    this.timestamps.fill(0)
     this.head = 0
     this.size = 0
   }

@@ -132,6 +132,7 @@ export default function App() {
           <PipelineDetails
             statsRef={statsRef}
             modelInfo={{ source: signModel.source, backend: signModel.backend }}
+            idleLabel={signModel.activeConfig?.idleLabel}
             threshold={translator.threshold}
             onThresholdChange={translator.setThreshold}
           />

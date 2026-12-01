@@ -56,3 +56,15 @@ test('synthesizeLocalSentence prefixes affirmative and polite signs', () => {
   const p = synthesizeLocalSentence(['PLEASE', 'HELP'])
   assert.equal(p, 'Please help me.')
 })
+
+test('synthesizeLocalSentence conjugates GISLR verbs, copulas, negation, and time cleanly without parentheses', () => {
+  assert.equal(synthesizeLocalSentence(['I', 'HAPPY']), 'I am happy.')
+  assert.equal(synthesizeLocalSentence(['DOG', 'HUNGRY']), 'The dog is hungry.')
+  assert.equal(synthesizeLocalSentence(['I', 'SLEEP']), 'I sleep.')
+  assert.equal(synthesizeLocalSentence(['CAT', 'SLEEP']), 'The cat sleeps.')
+  assert.equal(synthesizeLocalSentence(['I', 'NOT', 'WANT', 'WATER']), 'I do not want water.')
+  assert.equal(synthesizeLocalSentence(['I', 'CAN', 'HELP', 'YOU']), 'I can help you.')
+  assert.equal(synthesizeLocalSentence(['YESTERDAY', 'I', 'GO', 'HOME']), 'I went home yesterday.')
+  assert.equal(synthesizeLocalSentence(['HOW', 'YOU']), 'How are you?')
+  assert.doesNotMatch(synthesizeLocalSentence(['I', 'WANT', 'HOT', 'PIZZA', 'TOMORROW']), /[()]/)
+})

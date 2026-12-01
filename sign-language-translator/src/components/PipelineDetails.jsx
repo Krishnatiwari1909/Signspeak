@@ -1,4 +1,3 @@
-import { CONFIG } from '../config.js'
 import { useStatsSnapshot } from '../hooks/useStatsSnapshot.js'
 import { prettyLabel, topK } from '../lib/predictions.js'
 
@@ -11,9 +10,13 @@ function Row({ term, children }) {
   )
 }
 
-const BACKENDS = { webgl: 'GPU (WebGL)', cpu: 'CPU' }
+const BACKENDS = {
+  webgl: 'GPU (WebGL)',
+  cpu: 'CPU',
+  'wasm-onnx': 'CPU (WASM SIMD)',
+}
 
-export default function PipelineDetails({ statsRef, modelInfo, threshold, onThresholdChange }) {
+export default function PipelineDetails({ statsRef, modelInfo, idleLabel, threshold, onThresholdChange }) {
   const s = useStatsSnapshot(statsRef, 250)
   const guesses = s.probs && s.labels ? topK(s.probs, s.labels, 3) : []
   const percent = Math.round(threshold * 100)
@@ -29,9 +32,7 @@ export default function PipelineDetails({ statsRef, modelInfo, threshold, onThre
           <Row term="Hands in view">{s.handsVisible}</Row>
           <Row term="Frame rate">{s.fps ? `${s.fps.toFixed(0)} fps` : 'n/a'}</Row>
           <Row term="Model run time">{s.inferenceMs ? `${s.inferenceMs.toFixed(0)} ms` : 'n/a'}</Row>
-          <Row term="Model">
-            {modelInfo.source === 'trained' ? 'Trained model' : 'Placeholder (random weights)'}
-          </Row>
+          <Row term="Model">{modelInfo.source || 'Loading...'}</Row>
           <Row term="Runs on">{BACKENDS[modelInfo.backend] ?? modelInfo.backend ?? 'n/a'}</Row>
         </dl>
 
@@ -44,7 +45,7 @@ export default function PipelineDetails({ statsRef, modelInfo, threshold, onThre
               {guesses.map((g) => (
                 <li key={g.label} className="grid grid-cols-[6.5rem_1fr_2.75rem] items-center gap-3">
                   <span className="truncate">
-                    {g.label === CONFIG.idleLabel ? 'No sign' : prettyLabel(g.label)}
+                    {idleLabel && g.label === idleLabel ? 'No sign' : prettyLabel(g.label)}
                   </span>
                   <span className="h-2 overflow-hidden rounded-full bg-dusk-800">
                     <span

@@ -6,7 +6,7 @@ import { synthesizeLocalSentence, translateSentenceWithAI } from '../lib/grammar
 import { useSpeech } from './useSpeech.js'
 
 const MAX_ITEMS = 60
-const AUTO_TRANSLATE_DELAY_MS = 3500 // 3.5s pause before auto-translating full sentence
+const AUTO_TRANSLATE_DELAY_MS = CONFIG.autoTranslateDelayMs || 2200 // 2.2s pause before auto-translating full sentence
 
 /**
  * Turns model predictions into real-time words or complete, grammatically-correct sentences.
@@ -34,6 +34,15 @@ export function useTranslator(activeConfig = CONFIG) {
   const autoTranslateDeadlineRef = useRef(0)
   const countdownIntervalRef = useRef(null)
 
+  const clearCountdown = useCallback(() => {
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current)
+      countdownIntervalRef.current = null
+    }
+    autoTranslateDeadlineRef.current = 0
+    setCountdown(null)
+  }, [])
+
   useEffect(() => {
     activeConfigRef.current = activeConfig
     setThreshold(activeConfig.minConfidence ?? CONFIG.minConfidence)
@@ -41,7 +50,10 @@ export function useTranslator(activeConfig = CONFIG) {
 
   useEffect(() => {
     modeRef.current = mode
-  }, [mode])
+    if (mode !== 'sentence') {
+      clearCountdown()
+    }
+  }, [mode, clearCountdown])
 
   useEffect(() => {
     thresholdRef.current = threshold
@@ -54,15 +66,6 @@ export function useTranslator(activeConfig = CONFIG) {
   useEffect(() => {
     apiKeyRef.current = apiKey
   }, [apiKey])
-
-  const clearCountdown = useCallback(() => {
-    if (countdownIntervalRef.current) {
-      clearInterval(countdownIntervalRef.current)
-      countdownIntervalRef.current = null
-    }
-    autoTranslateDeadlineRef.current = 0
-    setCountdown(null)
-  }, [])
 
   // Explicitly finish and translate the active sentence
   const finishSentence = useCallback(async () => {
@@ -169,12 +172,21 @@ export function useTranslator(activeConfig = CONFIG) {
   const { cancel } = speech
   const clear = useCallback(() => {
     clearCountdown()
+    gate.reset()
     activeGlossesRef.current = []
     setActiveGlosses([])
     setWords([])
     setSentences([])
     cancel()
-  }, [cancel, clearCountdown])
+  }, [cancel, clearCountdown, gate])
+
+  useEffect(() => {
+    gate.configure({
+      votesRequired: activeConfig.votesRequired ?? CONFIG.votesRequired,
+      cooldownMs: activeConfig.cooldownMs ?? CONFIG.cooldownMs,
+    })
+    gate.reset()
+  }, [activeConfig, gate])
 
   return {
     mode,

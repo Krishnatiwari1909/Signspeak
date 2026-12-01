@@ -254,39 +254,39 @@ const WORD_ROLES = {
   ZIPPER: { type: 'object', english: 'the zipper' },
 
   // --- Verbs & Actions ---
-  AWAKE: { type: 'verb', present: 'wakes up', past: 'woke up', continuous: 'waking up' },
-  BLOW: { type: 'verb', present: 'blows', past: 'blew', continuous: 'blowing' },
-  CALLONPHONE: { type: 'verb', present: 'calls', past: 'called', continuous: 'calling' },
-  CLEAN: { type: 'verb', present: 'cleans', past: 'cleaned', continuous: 'cleaning' },
-  CLOSE: { type: 'verb', present: 'closes', past: 'closed', continuous: 'closing' },
-  CRY: { type: 'verb', present: 'cries', past: 'cried', continuous: 'crying' },
-  CUT: { type: 'verb', present: 'cuts', past: 'cut', continuous: 'cutting' },
-  DANCE: { type: 'verb', present: 'dances', past: 'danced', continuous: 'dancing' },
-  DROP: { type: 'verb', present: 'drops', past: 'dropped', continuous: 'dropping' },
-  DRY: { type: 'verb', present: 'dries', past: 'dried', continuous: 'drying' },
-  FALL: { type: 'verb', present: 'falls', past: 'fell', continuous: 'falling' },
-  FIND: { type: 'verb', present: 'finds', past: 'found', continuous: 'finding' },
-  HATE: { type: 'verb', present: 'hates', past: 'hated', continuous: 'hating' },
-  HAVETO: { type: 'modal', english: 'has to' },
-  HIDE: { type: 'verb', present: 'hides', past: 'hid', continuous: 'hiding' },
-  JUMP: { type: 'verb', present: 'jumps', past: 'jumped', continuous: 'jumping' },
-  KISS: { type: 'verb', present: 'kisses', past: 'kissed', continuous: 'kissing' },
-  LISTEN: { type: 'verb', present: 'listens', past: 'listened', continuous: 'listening' },
-  LOOK: { type: 'verb', present: 'looks', past: 'looked', continuous: 'looking' },
-  MAKE: { type: 'verb', present: 'makes', past: 'made', continuous: 'making' },
-  NAP: { type: 'verb', present: 'naps', past: 'napped', continuous: 'napping' },
-  OPEN: { type: 'verb', present: 'opens', past: 'opened', continuous: 'opening' },
-  PRETEND: { type: 'verb', present: 'pretends', past: 'pretended', continuous: 'pretending' },
-  RIDE: { type: 'verb', present: 'rides', past: 'rode', continuous: 'riding' },
-  SAY: { type: 'verb', present: 'says', past: 'said', continuous: 'saying' },
-  SLEEP: { type: 'verb', present: 'sleeps', past: 'slept', continuous: 'sleeping' },
-  SMILE: { type: 'verb', present: 'smiles', past: 'smiled', continuous: 'smiling' },
-  STAY: { type: 'verb', present: 'stays', past: 'stayed', continuous: 'staying' },
+  AWAKE: { type: 'verb', present: 'wake up', past: 'woke up', continuous: 'waking up' },
+  BLOW: { type: 'verb', present: 'blow', past: 'blew', continuous: 'blowing' },
+  CALLONPHONE: { type: 'verb', present: 'call', past: 'called', continuous: 'calling' },
+  CLEAN: { type: 'verb', present: 'clean', past: 'cleaned', continuous: 'cleaning' },
+  CLOSE: { type: 'verb', present: 'close', past: 'closed', continuous: 'closing' },
+  CRY: { type: 'verb', present: 'cry', past: 'cried', continuous: 'crying' },
+  CUT: { type: 'verb', present: 'cut', past: 'cut', continuous: 'cutting' },
+  DANCE: { type: 'verb', present: 'dance', past: 'danced', continuous: 'dancing' },
+  DROP: { type: 'verb', present: 'drop', past: 'dropped', continuous: 'dropping' },
+  DRY: { type: 'verb', present: 'dry', past: 'dried', continuous: 'drying' },
+  FALL: { type: 'verb', present: 'fall', past: 'fell', continuous: 'falling' },
+  FIND: { type: 'verb', present: 'find', past: 'found', continuous: 'finding' },
+  HATE: { type: 'verb', present: 'hate', past: 'hated', continuous: 'hating' },
+  HAVETO: { type: 'modal', english: 'have to', third: 'has to' },
+  HIDE: { type: 'verb', present: 'hide', past: 'hid', continuous: 'hiding' },
+  JUMP: { type: 'verb', present: 'jump', past: 'jumped', continuous: 'jumping' },
+  KISS: { type: 'verb', present: 'kiss', past: 'kissed', continuous: 'kissing' },
+  LISTEN: { type: 'verb', present: 'listen', past: 'listened', continuous: 'listening' },
+  LOOK: { type: 'verb', present: 'look', past: 'looked', continuous: 'looking' },
+  MAKE: { type: 'verb', present: 'make', past: 'made', continuous: 'making' },
+  NAP: { type: 'verb', present: 'nap', past: 'napped', continuous: 'napping' },
+  OPEN: { type: 'verb', present: 'open', past: 'opened', continuous: 'opening' },
+  PRETEND: { type: 'verb', present: 'pretend', past: 'pretended', continuous: 'pretending' },
+  RIDE: { type: 'verb', present: 'ride', past: 'rode', continuous: 'riding' },
+  SAY: { type: 'verb', present: 'say', past: 'said', continuous: 'saying' },
+  SLEEP: { type: 'verb', present: 'sleep', past: 'slept', continuous: 'sleeping' },
+  SMILE: { type: 'verb', present: 'smile', past: 'smiled', continuous: 'smiling' },
+  STAY: { type: 'verb', present: 'stay', past: 'stayed', continuous: 'staying' },
   STUCK: { type: 'desc', english: 'stuck' },
-  TALK: { type: 'verb', present: 'talks', past: 'talked', continuous: 'talking' },
-  TASTE: { type: 'verb', present: 'tastes', past: 'tasted', continuous: 'tasting' },
-  TOUCH: { type: 'verb', present: 'touches', past: 'touched', continuous: 'touching' },
-  WAKE: { type: 'verb', present: 'wakes', past: 'woke', continuous: 'waking' },
+  TALK: { type: 'verb', present: 'talk', past: 'talked', continuous: 'talking' },
+  TASTE: { type: 'verb', present: 'taste', past: 'tasted', continuous: 'tasting' },
+  TOUCH: { type: 'verb', present: 'touch', past: 'touched', continuous: 'touching' },
+  WAKE: { type: 'verb', present: 'wake', past: 'woke', continuous: 'waking' },
 
   // --- Adjectives & Modifiers ---
   BETTER: { type: 'desc', english: 'better' },
@@ -336,6 +336,8 @@ const WORD_ROLES = {
   ON: { type: 'prep', english: 'on' },
   OUTSIDE: { type: 'prep', english: 'outside' },
   THAT: { type: 'object', english: 'that' },
+  THERE: { type: 'adv', english: 'there' },
+  NOT: { type: 'neg', english: 'not' },
   UP: { type: 'prep', english: 'up' },
   WILL: { type: 'modal', english: 'will' },
 
@@ -348,10 +350,73 @@ const WORD_ROLES = {
   WHO: { type: 'question', english: 'Who' },
 }
 
+function stripArticle(phrase) {
+  return phrase.replace(/^(the|an|a)\s+/i, '')
+}
+
+function thirdPersonPresent(base) {
+  if (base === 'have') return 'has'
+  const parts = base.split(' ')
+  const head = parts[0]
+  let inflected
+  if (/(s|sh|ch|x|z|o)$/i.test(head)) {
+    inflected = `${head}es`
+  } else if (/[^aeiou]y$/i.test(head)) {
+    inflected = `${head.slice(0, -1)}ies`
+  } else {
+    inflected = `${head}s`
+  }
+  parts[0] = inflected
+  return parts.join(' ')
+}
+
+function copula(subjectForm, tense, negated) {
+  if (tense === 'future') return negated ? 'will not be' : 'will be'
+  if (tense === 'past') {
+    const base = subjectForm === 'second' || subjectForm === 'first_plural' ? 'were' : 'was'
+    return negated ? `${base} not` : base
+  }
+  let base = 'is'
+  if (subjectForm === 'first') base = 'am'
+  else if (subjectForm === 'second' || subjectForm === 'first_plural') base = 'are'
+  return negated ? `${base} not` : base
+}
+
+function conjugateVerb(verbRole, subjectForm, tense, negated, modalRole) {
+  const base = verbRole.present
+  const isPluralOrFirstSecond =
+    subjectForm === 'first' || subjectForm === 'second' || subjectForm === 'first_plural'
+
+  if (modalRole) {
+    if (modalRole.english === 'have to') {
+      if (negated) {
+        return isPluralOrFirstSecond ? `do not have to ${base}` : `does not have to ${base}`
+      }
+      if (tense === 'past') return `had to ${base}`
+      return `${isPluralOrFirstSecond ? 'have to' : 'has to'} ${base}`
+    }
+    if (negated) {
+      return modalRole.english === 'can' ? `cannot ${base}` : `${modalRole.english} not ${base}`
+    }
+    return `${modalRole.english} ${base}`
+  }
+
+  if (tense === 'future') {
+    return negated ? `will not ${base}` : `will ${base}`
+  }
+  if (tense === 'past') {
+    return negated ? `did not ${base}` : verbRole.past || base
+  }
+  if (negated) {
+    return isPluralOrFirstSecond ? `do not ${base}` : `does not ${base}`
+  }
+  return isPluralOrFirstSecond ? base : thirdPersonPresent(base)
+}
+
 /**
  * Local rule-based ASL Gloss to English grammar synthesizer.
  * Runs instantly in the browser without network access.
- * 
+ *
  * @param {string[]} glosses Array of detected sign labels e.g. ["I", "WANT", "WATER"]
  * @returns {string} Grammatically corrected English sentence
  */
@@ -380,7 +445,9 @@ export function synthesizeLocalSentence(glosses) {
     if (single === 'YES') return 'Yes.'
     if (single === 'NO') return 'No.'
     if (single === 'HELP') return 'Please help me.'
-    return `${single.charAt(0) + single.slice(1).toLowerCase()}.`
+    const raw = (WORD_ROLES[single]?.english || WORD_ROLES[single]?.present || single.toLowerCase())
+    const text = stripArticle(raw)
+    return `${text.charAt(0).toUpperCase() + text.slice(1)}.`
   }
 
   // Idiomatic pattern matches
@@ -394,6 +461,12 @@ export function synthesizeLocalSentence(glosses) {
   if (joined === 'PLEASE HELP ME' || joined === 'PLEASE HELP') {
     return 'Please help me.'
   }
+  if (joined === 'HOW YOU') {
+    return 'How are you?'
+  }
+  if (joined === 'WHAT NAME' || joined === 'WHAT YOU NAME' || joined === 'WHAT YOUR NAME') {
+    return 'What is your name?'
+  }
   if (joined === 'THANK_YOU TEACHER' || joined === 'THANK_YOU FRIEND') {
     const p = clean[1].toLowerCase()
     return `Thank you, ${p}!`
@@ -406,63 +479,118 @@ export function synthesizeLocalSentence(glosses) {
   let questionWord = ''
   let prefix = ''
   let subject = ''
-  let verb = ''
+  let subjectForm = 'third'
+  let verbRole = null
   let object = ''
-  let modifiers = []
-  let possessive = ''
+  let modalRole = null
+  let negated = false
+  let tense = 'present'
+  let pendingPossessive = ''
+  let pendingAdjectives = []
+  let predicateDesc = ''
+  const timePhrases = []
+  const trailingPhrases = []
+
+  const attachModifiers = (nounPhrase) => {
+    let base = nounPhrase
+    if (pendingPossessive || pendingAdjectives.length > 0) {
+      base = stripArticle(base)
+      if (pendingAdjectives.length > 0) {
+        base = `${pendingAdjectives.join(' ')} ${base}`
+        pendingAdjectives = []
+      }
+      if (pendingPossessive) {
+        base = `${pendingPossessive} ${base}`
+        pendingPossessive = ''
+      }
+    }
+    return base
+  }
 
   clean.forEach((g) => {
     const role = WORD_ROLES[g]
     if (!role) {
-      modifiers.push(g.toLowerCase())
+      trailingPhrases.push(g.toLowerCase().replaceAll('_', ' '))
       return
     }
 
     if (role.type === 'greeting') {
-      prefix = 'Hello! '
-    } else if (role.type === 'polite') {
-      prefix = `${role.english}, `
-    } else if (role.type === 'affirm') {
+      prefix = role.english === 'Hello' ? 'Hello! ' : `${role.english}, `
+    } else if (role.type === 'polite' || role.type === 'affirm') {
       prefix = `${role.english}, `
     } else if (role.type === 'possessive') {
-      possessive = role.english
+      pendingPossessive = role.english
+    } else if (role.type === 'neg') {
+      negated = true
+    } else if (role.type === 'modal' && !modalRole) {
+      modalRole = role
+    } else if (role.type === 'time') {
+      if (role.tense) tense = role.tense
+      timePhrases.push(role.english)
     } else if (role.type === 'question') {
       isQuestion = true
       questionWord = role.english
+    } else if (role.type === 'desc' || role.type === 'quantifier') {
+      if (!verbRole && subject && !object && !predicateDesc) {
+        predicateDesc = role.english
+      } else {
+        pendingAdjectives.push(role.english)
+      }
     } else if (role.type === 'subject') {
       if (!subject) {
-        subject = possessive ? `${possessive} ${role.english}` : role.english
-        possessive = ''
+        subjectForm = pendingPossessive ? 'third' : role.form || 'third'
+        subject = attachModifiers(role.english)
       } else if (!object) {
-        object = role.english
+        object = attachModifiers(role.english)
       } else {
-        modifiers.push(role.english)
+        trailingPhrases.push(attachModifiers(role.english))
       }
-    } else if (role.type === 'verb' && !verb) {
-      verb = role.present
+    } else if (role.type === 'verb' && !verbRole) {
+      if (predicateDesc) {
+        pendingAdjectives.push(predicateDesc)
+        predicateDesc = ''
+      }
+      verbRole = role
     } else if (role.type === 'object') {
-      if (!isQuestion && !subject && !verb) {
-        subject = possessive ? `${possessive} ${role.english}` : role.english
-        possessive = ''
+      if (!isQuestion && !subject && !verbRole && !predicateDesc) {
+        subjectForm = 'third'
+        subject = attachModifiers(role.english)
       } else if (!object) {
-        object = role.english
+        object = attachModifiers(role.english)
       } else {
-        modifiers.push(role.english)
+        trailingPhrases.push(attachModifiers(role.english))
       }
     } else if (role.type === 'object_pronoun' && !object) {
       object = role.english
     } else {
-      modifiers.push(role.english || g.toLowerCase())
+      trailingPhrases.push(role.english || g.toLowerCase())
     }
   })
+
+  if (pendingAdjectives.length > 0 && !predicateDesc && !object) {
+    predicateDesc = pendingAdjectives.join(' ')
+    pendingAdjectives = []
+  }
 
   let sentence = ''
 
   if (isQuestion) {
-    if (verb && subject) {
-      sentence = `${questionWord} does ${subject} ${verb}?`
-    } else if (verb) {
-      sentence = `${questionWord} can we ${verb}?`
+    if (verbRole && subject) {
+      const aux =
+        tense === 'past'
+          ? 'did'
+          : tense === 'future'
+            ? 'will'
+            : subjectForm === 'first' || subjectForm === 'second' || subjectForm === 'first_plural'
+              ? 'do'
+              : 'does'
+      const tail = object ? ` ${object}` : ''
+      sentence = `${questionWord} ${aux} ${subject} ${verbRole.present}${tail}?`
+    } else if (verbRole) {
+      const tail = object ? ` ${object}` : ''
+      sentence = `${questionWord} can we ${verbRole.present}${tail}?`
+    } else if (subject && predicateDesc) {
+      sentence = `${questionWord} ${copula(subjectForm, tense, negated)} ${subject} ${predicateDesc}?`
     } else if (subject) {
       sentence = `${questionWord} is ${subject}?`
     } else if (object) {
@@ -470,27 +598,49 @@ export function synthesizeLocalSentence(glosses) {
     } else {
       sentence = `${questionWord} is that?`
     }
-  } else if (subject && verb && object) {
-    // Subject-Verb-Object (e.g. I want water)
-    const vStr = (subject === 'I' || subject === 'you' || subject === 'we') ? verb : `${verb}s`
+  } else if (subject && verbRole && object) {
+    const vStr = conjugateVerb(verbRole, subjectForm, tense, negated, modalRole)
     sentence = `${subject} ${vStr} ${object}`
-  } else if (subject && verb) {
-    const vStr = (subject === 'I' || subject === 'you' || subject === 'we') ? verb : `${verb}s`
+  } else if (subject && verbRole) {
+    const vStr = conjugateVerb(verbRole, subjectForm, tense, negated, modalRole)
     sentence = `${subject} ${vStr}`
-  } else if (verb && object) {
-    sentence = verb === 'help' ? `Please help with ${object}` : `Let's ${verb} ${object}`
+  } else if (subject && predicateDesc) {
+    sentence = `${subject} ${copula(subjectForm, tense, negated)} ${predicateDesc}`
+  } else if (verbRole && object) {
+    if (negated) {
+      sentence = `do not ${verbRole.present} ${object}`
+    } else if (verbRole.present === 'help') {
+      sentence = prefix.toLowerCase().startsWith('please') ? `help with ${object}` : `Please help with ${object}`
+    } else {
+      sentence = prefix ? `let's ${verbRole.present} ${object}` : `Let's ${verbRole.present} ${object}`
+    }
   } else if (subject && object) {
-    sentence = `${subject} needs ${object}`
-  } else if (verb) {
-    sentence = `Please ${verb}`
+    sentence = `${subject} ${negated ? 'does not need' : 'needs'} ${object}`
+  } else if (verbRole) {
+    if (negated) {
+      sentence = `do not ${verbRole.present}`
+    } else {
+      sentence = prefix.toLowerCase().startsWith('please') ? verbRole.present : `Please ${verbRole.present}`
+    }
   } else if (subject) {
-    sentence = `${subject}`
+    sentence = subject
+  } else if (predicateDesc) {
+    sentence = predicateDesc
   } else {
-    sentence = clean.map(w => w.toLowerCase()).join(' ')
+    sentence = clean
+      .filter((w) => {
+        const t = WORD_ROLES[w]?.type
+        return t !== 'greeting' && t !== 'polite' && t !== 'affirm'
+      })
+      .map((w) => WORD_ROLES[w]?.english || w.toLowerCase())
+      .join(' ')
   }
 
-  if (modifiers.length > 0) {
-    sentence = `${sentence} (${modifiers.join(', ')})`
+  if (trailingPhrases.length > 0) {
+    sentence = `${sentence} ${trailingPhrases.join(' ')}`
+  }
+  if (timePhrases.length > 0) {
+    sentence = `${sentence} ${timePhrases.join(' ')}`
   }
 
   let full = prefix + sentence
@@ -506,8 +656,8 @@ export function synthesizeLocalSentence(glosses) {
 }
 
 /**
- * Optional AI Grammar Engine (Gemini / LLM API).
- * Used when an API key is provided, falls back to local synthesis on error.
+ * Optional AI Grammar Engine (Gemini API).
+ * Used only when a Gemini API key is provided; otherwise uses local rule-based synthesis.
  */
 export async function translateSentenceWithAI(glosses, apiKey = '') {
   if (!apiKey) {
@@ -521,7 +671,7 @@ ASL Glosses: ${glosses.join(', ')}
 Output ONLY the translated English sentence, with no commentary, quotation marks, or extra text.`
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
