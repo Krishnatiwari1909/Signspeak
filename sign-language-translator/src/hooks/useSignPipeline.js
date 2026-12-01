@@ -157,6 +157,7 @@ export function useSignPipeline({
     let inferring = false
     let lastVideoTime = -1
     let lastSample = 0
+    let lastInferenceAt = 0
     let framesSinceInference = 0
 
     let prevRightPoints = null
@@ -303,8 +304,10 @@ export function useSignPipeline({
 
       framesSinceInference++
       const baseStride = activeConfig.inferenceStride || CONFIG.inferenceStride
-      const stride = stats.fps > 0 && stats.fps < 14 ? 1 : baseStride
+      const stride = stats.fps > 0 && stats.fps < 14 ? 2 : baseStride
       const minPresence = activeConfig.minHandPresence ?? CONFIG.minHandPresence
+      const minIntervalMs = activeConfig.minInferenceIntervalMs ?? 180
+      const nowMs = performance.now()
 
       if (buffer.isFull && framesSinceInference >= stride) {
         if (buffer.presenceRatio() < minPresence) {
@@ -313,9 +316,10 @@ export function useSignPipeline({
           stats.topLabel = hands > 0 ? 'Raise hands higher' : 'Waiting for ASL sign'
           stats.topConfidence = 0
           stats.predSource = 'Idle'
-          onPredictionRef.current?.(null, performance.now())
-        } else if (!inferring && modelRef.current) {
+          onPredictionRef.current?.(null, nowMs)
+        } else if (!inferring && modelRef.current && nowMs - lastInferenceAt >= minIntervalMs) {
           framesSinceInference = 0
+          lastInferenceAt = nowMs
           runInference()
         }
       }
@@ -327,7 +331,7 @@ export function useSignPipeline({
 
       if (!processing && video.readyState >= 2) {
         const now = performance.now()
-        if (video.currentTime !== lastVideoTime && now - lastSample >= 24) {
+        if (video.currentTime !== lastVideoTime && now - lastSample >= 20) {
           lastVideoTime = video.currentTime
           if (lastSample) {
             const instantFps = 1000 / (now - lastSample)
@@ -335,23 +339,29 @@ export function useSignPipeline({
           }
           lastSample = now
 
-          const targetW = Math.min(video.videoWidth || 480, 480)
-          const targetH = video.videoWidth
-            ? Math.round((video.videoHeight * targetW) / video.videoWidth)
+          const dispW = Math.min(video.videoWidth || 480, 480)
+          const dispH = video.videoWidth
+            ? Math.round((video.videoHeight * dispW) / video.videoWidth)
             : 360
 
-          if (canvas.width !== targetW || canvas.height !== targetH) {
-            canvas.width = targetW
-            canvas.height = targetH
+          if (canvas.width !== dispW || canvas.height !== dispH) {
+            canvas.width = dispW
+            canvas.height = dispH
           }
 
+          // Feed 320x240 to MediaPipe Holistic CPU to maximize FPS on battery without hurting landmarks
+          const mpW = Math.min(video.videoWidth || 320, 320)
+          const mpH = video.videoWidth
+            ? Math.round((video.videoHeight * mpW) / video.videoWidth)
+            : 240
+
           let inputImage = video
-          if (video.videoWidth > targetW) {
-            if (procCanvas.width !== targetW || procCanvas.height !== targetH) {
-              procCanvas.width = targetW
-              procCanvas.height = targetH
+          if (video.videoWidth > mpW) {
+            if (procCanvas.width !== mpW || procCanvas.height !== mpH) {
+              procCanvas.width = mpW
+              procCanvas.height = mpH
             }
-            procCtx.drawImage(video, 0, 0, targetW, targetH)
+            procCtx.drawImage(video, 0, 0, mpW, mpH)
             inputImage = procCanvas
           }
 

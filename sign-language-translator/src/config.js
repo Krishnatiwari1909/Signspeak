@@ -28,7 +28,8 @@ export const AVAILABLE_MODELS = {
     emaAlpha: 0.70,
     votesRequired: 2,
     cooldownMs: 450,
-    inferenceStride: 2,
+    inferenceStride: 3,
+    minInferenceIntervalMs: 220,
   },
   conversational: {
     id: 'conversational',
@@ -51,6 +52,7 @@ export const AVAILABLE_MODELS = {
     votesRequired: 2,
     cooldownMs: 450,
     inferenceStride: 2,
+    minInferenceIntervalMs: 110,
   },
 }
 

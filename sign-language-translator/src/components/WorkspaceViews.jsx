@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react'
 import {
-  ArrowRight, BookOpen, BrainCircuit, Camera, CheckCircle2,
-  Cpu, KeyRound, MessageSquare, Mic, MicOff, Pause, Play,
-  Send, Sparkles, Square, Trash2, Video, VideoOff, Volume2,
+  ArrowRight, BookOpen, Camera, CheckCircle2,
+  MessageSquare, Mic, MicOff, Pause, Play,
+  Send, Square, Trash2, Video, VideoOff, Volume2,
 } from 'lucide-react'
 import { WINDOW_SIZE } from '../config.js'
 import { useStatsSnapshot } from '../hooks/useStatsSnapshot.js'
 import { buildAslDictionary } from '../lib/aslDictionary.js'
 import { englishToAslGloss } from '../lib/grammar.js'
-import { prettyLabel, topK } from '../lib/predictions.js'
+import { prettyLabel } from '../lib/predictions.js'
 
 export function MotionWindowBar({ statsRef, compact = false }) {
   const s = useStatsSnapshot(statsRef, 120)
@@ -156,8 +156,8 @@ export function HomeView({
             <button type="button" className="primary-btn" onClick={() => setActive('Camera')}>
               <Camera size={15} /> Open Camera Workspace
             </button>
-            <button type="button" className="secondary-btn" onClick={() => setActive('AI Recognition')}>
-              <BrainCircuit size={15} /> Model &amp; AI Settings
+            <button type="button" className="secondary-btn" onClick={() => setActive('Conversation')}>
+              <MessageSquare size={15} /> Two-Way Conversation
             </button>
             <button type="button" className="secondary-btn" onClick={() => setActive('Learning')}>
               <BookOpen size={15} /> Practice ASL Vocabulary
@@ -181,7 +181,7 @@ export function HomeView({
             <strong className={holisticStatus === 'ready' ? 'green-text' : 'muted'}>
               {holisticStatus === 'ready' ? 'MediaPipe Holistic Ready' : 'Loading Holistic…'}
             </strong>
-            <small>CPU WASM inference with 480px downscaled input</small>
+            <small>CPU WASM inference with 320×240 downscaled input</small>
           </div>
         </div>
       </section>
@@ -189,182 +189,17 @@ export function HomeView({
       <div className="home-cards">
         <div className="panel info-card" onClick={() => setActive('Camera')}>
           <div className="panel-heading"><div><Camera size={16} /><strong>1. Camera</strong></div><ArrowRight size={15} /></div>
-          <p>Live hand &amp; pose tracking, ASL sign prediction, Sentence Mode synthesis, and voice readout.</p>
-        </div>
-        <div className="panel info-card" onClick={() => setActive('AI Recognition')}>
-          <div className="panel-heading"><div><BrainCircuit size={16} /><strong>2. AI Recognition</strong></div><ArrowRight size={15} /></div>
-          <p>Switch between Google 250 &amp; Conversational 100 models, tune thresholds, and set Gemini AI keys.</p>
+          <p>Live hand &amp; pose tracking, ASL sign prediction, model switcher, Sentence Mode, and AI settings.</p>
         </div>
         <div className="panel info-card" onClick={() => setActive('Conversation')}>
-          <div className="panel-heading"><div><MessageSquare size={16} /><strong>3. Conversation</strong></div><ArrowRight size={15} /></div>
+          <div className="panel-heading"><div><MessageSquare size={16} /><strong>2. Conversation</strong></div><ArrowRight size={15} /></div>
           <p>Two-way Deaf ↔ Hearing chat with voice-to-text input and English → ASL gloss translation.</p>
         </div>
         <div className="panel info-card" onClick={() => setActive('Learning')}>
-          <div className="panel-heading"><div><BookOpen size={16} /><strong>4. Learning</strong></div><ArrowRight size={15} /></div>
+          <div className="panel-heading"><div><BookOpen size={16} /><strong>3. Learning</strong></div><ArrowRight size={15} /></div>
           <p>Search all trained 250 + 100 ASL signs and practice them with live webcam match feedback.</p>
         </div>
       </div>
-    </div>
-  )
-}
-
-export function RecognitionView({
-  mirrorCanvasRef,
-  cameraStatus,
-  paused,
-  detectionMessage,
-  startCamera,
-  stopCamera,
-  onTogglePause,
-  statsRef,
-  signModel,
-  translator,
-}) {
-  const s = useStatsSnapshot(statsRef, 180)
-  const guesses = s.probs && s.labels ? topK(s.probs, s.labels, 3) : []
-  const idleLabel = signModel.activeConfig?.idleLabel
-  const thresholdPct = Math.round(translator.threshold * 100)
-  const [sampleText, setSampleText] = useState('')
-  const sampleGloss = useMemo(() => englishToAslGloss(sampleText), [sampleText])
-
-  return (
-    <div className="subview-grid">
-      <div className="subview-main">
-        <MirrorPreview
-          mirrorCanvasRef={mirrorCanvasRef}
-          cameraStatus={cameraStatus}
-          paused={paused}
-          detectionMessage={detectionMessage}
-          onStartCamera={startCamera}
-          onStopCamera={stopCamera}
-          onTogglePause={onTogglePause}
-        />
-
-        <section className="panel pad-panel">
-          <div className="panel-heading">
-            <div><BrainCircuit size={16} /><strong>ASL Recognition Engine &amp; Tuning</strong></div>
-            <span className="mini-status">{signModel.status.toUpperCase()}</span>
-          </div>
-          <div className="pad-body">
-            <div className="engine-pills">
-              {Object.values(signModel.availableModels).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  className={`chip-btn ${signModel.modelId === m.id ? 'active' : ''}`}
-                  onClick={() => signModel.switchModel(m.id)}
-                >
-                  {m.name}
-                </button>
-              ))}
-            </div>
-            <p className="practice-desc">{signModel.activeConfig?.description}</p>
-
-            <label className="slider-field">
-              <span className="threshold-head">
-                <span>Confidence needed to accept a sign</span>
-                <b>{thresholdPct}%</b>
-              </span>
-              <input
-                type="range"
-                min="5"
-                max="95"
-                value={thresholdPct}
-                onChange={(e) => translator.setThreshold(Number(e.target.value) / 100)}
-              />
-              <small className="muted">
-                Lower (e.g. 25–35%) recognizes signs faster; higher (e.g. 45–65%) filters ambiguous gestures.
-              </small>
-            </label>
-          </div>
-        </section>
-
-        <section className="panel pad-panel">
-          <div className="panel-heading">
-            <div><KeyRound size={16} /><strong>Grammar Engine Settings</strong></div>
-            <span className="mini-status">{translator.apiKey ? 'GEMINI 2.5 FLASH' : 'OFFLINE RULES'}</span>
-          </div>
-          <div className="pad-body">
-            <p className="practice-desc">
-              Leave blank to use the built-in offline ASL-to-English rules. Paste an optional Google Gemini API key
-              to refine mixed sign glosses using Gemini 2.5 Flash.
-            </p>
-            <label className="field">
-              <span>Optional Gemini API Key</span>
-              <input
-                type="password"
-                placeholder="AIzaSy... (stays in memory only)"
-                value={translator.apiKey}
-                onChange={(e) => translator.setApiKey(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>Preview English → ASL Gloss Converter</span>
-              <input
-                placeholder="Type an English sentence to test ASL word order..."
-                value={sampleText}
-                onChange={(e) => setSampleText(e.target.value)}
-              />
-            </label>
-            {sampleGloss.gloss && (
-              <div className="notice-box">ASL Gloss order: <strong>{sampleGloss.gloss}</strong></div>
-            )}
-          </div>
-        </section>
-      </div>
-
-      <aside className="subview-side">
-        <section className="panel pad-panel">
-          <div className="panel-heading">
-            <div><Cpu size={16} /><strong>Live Candidates</strong></div>
-            <span className="subtle-tag">{s.predSource.toUpperCase()}</span>
-          </div>
-          <div className="pad-body">
-            <div className="live-readout">
-              <small className="muted">TOP SIGN GUESS</small>
-              <h3>{s.topLabel}</h3>
-              <div className="confidence-row">
-                <span>Smoothed confidence</span>
-                <b>{s.topConfidence ? `${s.topConfidence}%` : '—'}</b>
-              </div>
-              <div className="progress-track"><div style={{ width: `${s.topConfidence}%` }} /></div>
-            </div>
-
-            <div className="guess-list">
-              <small className="muted">TOP 3 MODEL PROBABILITIES</small>
-              {guesses.length === 0 ? (
-                <p className="muted small">Show hands in frame until the 30-frame motion window fills.</p>
-              ) : (
-                guesses.map((g) => (
-                  <div className="guess-row" key={g.label}>
-                    <span title={g.label}>
-                      {idleLabel && g.label === idleLabel ? 'Idle' : prettyLabel(g.label)}
-                    </span>
-                    <div className="guess-bar">
-                      <div style={{ width: `${Math.round(g.probability * 100)}%` }} />
-                    </div>
-                    <b>{Math.round(g.probability * 100)}%</b>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </section>
-
-        <section className="panel">
-          <div className="panel-heading">
-            <div><Sparkles size={16} /><strong>Motion Window &amp; Stats</strong></div>
-          </div>
-          <MotionWindowBar statsRef={statsRef} />
-          <div className="status-table">
-            <div><span>Model</span><b>{signModel.activeConfig?.shortName}</b></div>
-            <div><span>Backend</span><b>CPU (WASM SIMD)</b></div>
-            <div><span>Inference latency</span><b>{s.inferenceMs ? `${s.inferenceMs.toFixed(0)} ms` : 'n/a'}</b></div>
-            <div><span>Camera rate</span><b>{s.fps ? `${s.fps.toFixed(0)} fps` : 'n/a'}</b></div>
-            <div><span>Hands in view</span><b>{s.handsVisible}</b></div>
-          </div>
-        </section>
-      </aside>
     </div>
   )
 }

@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Activity, AlertCircle, BrainCircuit, Camera, CheckCircle2, CircleHelp,
-  Copy, Crosshair, GraduationCap, Hand, Home, KeyRound, MessageSquare,
-  Pause, Play, RotateCcw, Send, Sparkles, Sun, Trash2, Video, VideoOff,
-  Volume2, Zap,
+  Copy, GraduationCap, Hand, Home, KeyRound, MessageSquare,
+  Pause, Play, RotateCcw, Trash2, Video, VideoOff,
+  Volume2, VolumeX, Zap,
 } from 'lucide-react'
 import {
   ConversationView,
   HomeView,
   LearningView,
   MotionWindowBar,
-  RecognitionView,
 } from './components/WorkspaceViews.jsx'
 import { useCamera } from './hooks/useCamera.js'
 import { useHolistic } from './hooks/useHolistic.js'
@@ -24,7 +23,6 @@ import { prettyLabel, topK } from './lib/predictions.js'
 const NAV_ITEMS = [
   { label: 'Home', icon: Home },
   { label: 'Camera', icon: Camera },
-  { label: 'AI Recognition', icon: BrainCircuit },
   { label: 'Conversation', icon: MessageSquare },
   { label: 'Learning', icon: GraduationCap },
 ]
@@ -95,12 +93,9 @@ function LiveTelemetryColumn({
   showSkeleton,
   onToggleSkeleton,
   lighting,
-  onOpenSettings,
+  onOpenChat,
   onToggleAiDrawer,
-  messages,
-  message,
-  setMessage,
-  sendMessage,
+  children,
 }) {
   const s = useStatsSnapshot(statsRef, 140)
   const cameraOn = cameraStatus === 'ready'
@@ -199,60 +194,42 @@ function LiveTelemetryColumn({
         </div>
 
         <MotionWindowBar statsRef={statsRef} compact />
+      </section>
+
+      <section className="panel controls-card">
+        <div className="panel-heading">
+          <div><Activity size={17} /><strong>Session controls</strong></div>
+          <span className="subtle-tag">{lighting} light</span>
+        </div>
+
+        <label className="setting-row">
+          <span><Hand size={15} /> Hand landmarks</span>
+          <input type="checkbox" checked={showSkeleton} onChange={onToggleSkeleton} />
+        </label>
+        <label className="setting-row">
+          <span><Volume2 size={15} /> Voice auto-speak</span>
+          <input
+            type="checkbox"
+            disabled={!translator.speech.supported}
+            checked={translator.speech.enabled}
+            onChange={translator.speech.toggle}
+          />
+        </label>
+        <div className="setting-row">
+          <span><KeyRound size={15} /> Grammar engine</span>
+          <button type="button" className="text-btn green-text" onClick={onToggleAiDrawer}>
+            {translator.apiKey ? 'Gemini AI ✓' : 'Offline Rules'}
+          </button>
+        </div>
 
         <div className="card-pad-btn">
-          <button type="button" className="secondary-btn full" onClick={onOpenSettings}>
-            <Sparkles size={15} /> Model Diagnostics &amp; AI Settings
+          <button type="button" className="secondary-btn full" onClick={onOpenChat}>
+            <MessageSquare size={15} /> Open Two-Way Conversation
           </button>
         </div>
       </section>
 
-      <section className="panel conversation-card">
-        <div className="panel-heading">
-          <div><Activity size={17} /><strong>Controls &amp; Chat</strong></div>
-          <span className="subtle-tag">{lighting} light</span>
-        </div>
-
-        <div className="controls-compact">
-          <label className="setting-row">
-            <span><Hand size={15} /> Hand landmarks</span>
-            <input type="checkbox" checked={showSkeleton} onChange={onToggleSkeleton} />
-          </label>
-          <label className="setting-row">
-            <span><Volume2 size={15} /> Voice auto-speak</span>
-            <input
-              type="checkbox"
-              disabled={!translator.speech.supported}
-              checked={translator.speech.enabled}
-              onChange={translator.speech.toggle}
-            />
-          </label>
-          <div className="setting-row">
-            <span><KeyRound size={15} /> Grammar engine</span>
-            <button type="button" className="text-btn green-text" onClick={onToggleAiDrawer}>
-              {translator.apiKey ? 'Gemini AI ✓' : 'Offline Rules'}
-            </button>
-          </div>
-        </div>
-
-        <div className="message-list">
-          {messages.map((m, i) => (
-            <div className={`message ${m.from === 'You' ? 'mine' : ''}`} key={m.id ?? i}>
-              <small>{m.from}</small>
-              <p>{m.text}</p>
-            </div>
-          ))}
-        </div>
-        <form className="chat-form" onSubmit={sendMessage}>
-          <input
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder="Type English → ASL gloss…"
-            aria-label="Type a message"
-          />
-          <button aria-label="Send message" type="submit"><Send size={16} /></button>
-        </form>
-      </section>
+      {children}
 
       <div className="right-bottom">
         <span><span className="live-dot" /> On-device CPU (WASM)</span>
@@ -550,7 +527,21 @@ export default function App() {
                 </div>
               )}
             </div>
+          </section>
 
+          <LiveTelemetryColumn
+            statsRef={statsRef}
+            cameraStatus={camera.status}
+            cameraPaused={camera.paused}
+            holisticStatus={holistic.status}
+            signModel={signModel}
+            translator={translator}
+            showSkeleton={showSkeleton}
+            onToggleSkeleton={() => setShowSkeleton((v) => !v)}
+            lighting={camera.lighting}
+            onOpenChat={() => setActive('Conversation')}
+            onToggleAiDrawer={() => setShowAiDrawer((v) => !v)}
+          >
             <div className="translation-card panel">
               <div className="panel-heading">
                 <div>
@@ -564,13 +555,24 @@ export default function App() {
                   {translator.countdown && (
                     <span className="mini-status">Auto-finish {translator.countdown}s</span>
                   )}
+                  {translator.speech.supported && (
+                    <button
+                      type="button"
+                      className={`tiny-toggle ${translator.speech.enabled ? 'on' : ''}`}
+                      onClick={translator.speech.toggle}
+                      title="Toggle automatic voice speech"
+                    >
+                      {translator.speech.enabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
+                      {translator.speech.enabled ? 'Voice: On' : 'Voice: Off'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className={`tiny-toggle ${translator.apiKey ? 'on' : ''}`}
                     onClick={() => setShowAiDrawer((v) => !v)}
                     title="Configure Gemini AI or Offline Rules"
                   >
-                    <KeyRound size={13} /> {translator.apiKey ? 'Gemini AI' : 'Offline Rules'}
+                    <KeyRound size={13} /> {translator.apiKey ? 'Gemini AI' : '⚙️ AI'}
                   </button>
                   <button
                     type="button"
@@ -610,19 +612,16 @@ export default function App() {
                           <span className="muted small">Synthesizing…</span>
                         )}
                       </div>
-                    ) : lastSentence ? (
-                      <div>
-                        <p>{lastSentence.text}</p>
-                        <div className="sentence-subhistory">
-                          {translator.sentences.slice(-3).reverse().map((item) => (
-                            <div className="sentence-subitem" key={item.id}>
-                              <span>{item.text}</span>
-                              <div className="gloss-tags">
-                                {item.glosses.map((g, gi) => <span key={gi}>{g}</span>)}
-                              </div>
+                    ) : translator.sentences.length > 0 ? (
+                      <div className="sentence-subhistory">
+                        {translator.sentences.slice(-5).reverse().map((item) => (
+                          <div className="sentence-subitem" key={item.id}>
+                            <span>{item.text}</span>
+                            <div className="gloss-tags">
+                              {item.glosses.map((g, gi) => <span key={gi}>{g}</span>)}
                             </div>
-                          ))}
-                        </div>
+                          </div>
+                        ))}
                       </div>
                     ) : (
                       <p className="placeholder-text">{placeholderHint}</p>
@@ -669,25 +668,7 @@ export default function App() {
                 </div>
               </div>
             </div>
-          </section>
-
-          <LiveTelemetryColumn
-            statsRef={statsRef}
-            cameraStatus={camera.status}
-            cameraPaused={camera.paused}
-            holisticStatus={holistic.status}
-            signModel={signModel}
-            translator={translator}
-            showSkeleton={showSkeleton}
-            onToggleSkeleton={() => setShowSkeleton((v) => !v)}
-            lighting={camera.lighting}
-            onOpenSettings={() => setActive('AI Recognition')}
-            onToggleAiDrawer={() => setShowAiDrawer((v) => !v)}
-            messages={messages}
-            message={message}
-            setMessage={setMessage}
-            sendMessage={sendMessage}
-          />
+          </LiveTelemetryColumn>
         </div>
 
         {active === 'Home' && (
@@ -698,21 +679,6 @@ export default function App() {
             stopCamera={camera.stopCamera}
             signModel={signModel}
             holisticStatus={holistic.status}
-          />
-        )}
-
-        {active === 'AI Recognition' && (
-          <RecognitionView
-            mirrorCanvasRef={mirrorCanvasRef}
-            cameraStatus={camera.status}
-            paused={camera.paused}
-            detectionMessage={cameraOn ? `${signModel.activeConfig?.shortName} active` : 'Camera is off'}
-            startCamera={camera.startCamera}
-            stopCamera={camera.stopCamera}
-            onTogglePause={camera.togglePause}
-            statsRef={statsRef}
-            signModel={signModel}
-            translator={translator}
           />
         )}
 
