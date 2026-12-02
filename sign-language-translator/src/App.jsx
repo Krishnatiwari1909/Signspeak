@@ -92,6 +92,8 @@ function LiveTelemetryColumn({
   translator,
   showSkeleton,
   onToggleSkeleton,
+  useGpuTracking,
+  onToggleGpuTracking,
   lighting,
   onOpenChat,
   onToggleAiDrawer,
@@ -149,7 +151,7 @@ function LiveTelemetryColumn({
                 onClick={() => signModel.switchModel(m.id)}
                 title={m.description}
               >
-                {m.shortName} ({m.id === 'gislr' ? '250w' : '100w'})
+                {m.shortName} ({m.wordCount || (m.id === 'gislr' ? 250 : 100)}w)
               </button>
             ))}
           </div>
@@ -207,6 +209,10 @@ function LiveTelemetryColumn({
           <input type="checkbox" checked={showSkeleton} onChange={onToggleSkeleton} />
         </label>
         <label className="setting-row">
+          <span><BrainCircuit size={15} /> GPU tracking (WebGL)</span>
+          <input type="checkbox" checked={useGpuTracking} onChange={onToggleGpuTracking} />
+        </label>
+        <label className="setting-row">
           <span><Volume2 size={15} /> Voice auto-speak</span>
           <input
             type="checkbox"
@@ -246,6 +252,7 @@ export default function App() {
 
   const [active, setActive] = useState('Camera')
   const [showSkeleton, setShowSkeleton] = useState(true)
+  const [useGpuTracking, setUseGpuTracking] = useState(true)
   const [showAiDrawer, setShowAiDrawer] = useState(false)
   const [copiedNotice, setCopiedNotice] = useState(false)
   const [message, setMessage] = useState('')
@@ -256,7 +263,7 @@ export default function App() {
   showSkeletonRef.current = showSkeleton
 
   const camera = useCamera({ autoStart: true })
-  const holistic = useHolistic()
+  const holistic = useHolistic({ useCpu: !useGpuTracking })
   const signModel = useSignModel()
 
   const appendSignedSentence = useCallback((text, glosses) => {
@@ -347,8 +354,8 @@ export default function App() {
   const sectionTitle = active === 'Camera' ? 'Live ASL camera' : active
   const placeholderHint =
     signModel.modelId === 'gislr'
-      ? 'Perform ASL signs in sequence (e.g. cat + drink + milk). Pause 2.2s or press Space…'
-      : 'Perform ASL signs in sequence (e.g. I + want + water). Pause 2.2s or press Space…'
+      ? 'Perform ASL signs in sequence (e.g. cat + drink + milk). Pause 4.0s or press Space…'
+      : 'Perform ASL signs in sequence (e.g. I + want + water). Pause 4.0s or press Space…'
 
   return (
     <div className="app-shell">
@@ -360,7 +367,6 @@ export default function App() {
         muted
         playsInline
         tabIndex={-1}
-        aria-hidden="true"
       />
 
       <aside className="rail">
@@ -538,6 +544,8 @@ export default function App() {
             translator={translator}
             showSkeleton={showSkeleton}
             onToggleSkeleton={() => setShowSkeleton((v) => !v)}
+            useGpuTracking={useGpuTracking}
+            onToggleGpuTracking={() => setUseGpuTracking((v) => !v)}
             lighting={camera.lighting}
             onOpenChat={() => setActive('Conversation')}
             onToggleAiDrawer={() => setShowAiDrawer((v) => !v)}
@@ -548,7 +556,7 @@ export default function App() {
                   <Hand size={17} />
                   <strong>Signed output</strong>
                   <span className="muted small">
-                    {' '}· {translator.mode === 'sentence' ? 'Sentence Mode (2.2s)' : 'Live Words'}
+                    {' '}· {translator.mode === 'sentence' ? 'Sentence Mode (4.0s)' : 'Live Words'}
                   </span>
                 </div>
                 <div className="button-row">
@@ -587,16 +595,26 @@ export default function App() {
               {showAiDrawer && (
                 <div className="ai-drawer">
                   <div className="ai-drawer-head">
-                    <span>Grammar Engine: {translator.apiKey ? 'Gemini 2.5 Flash AI' : 'Built-in Offline Rules'}</span>
+                    <span>Grammar Engine: {translator.apiKey ? (translator.apiStatus?.label || 'Gemini 3.5 Flash-Lite AI') : 'Built-in Offline Rules'}</span>
                     <button type="button" className="text-btn" onClick={() => setShowAiDrawer(false)}>Close</button>
                   </div>
-                  <span>Leave blank for fast offline rules, or paste a Gemini API key for semantic AI sentence refinement.</span>
-                  <input
-                    type="password"
-                    placeholder="Optional Gemini API Key (AIzaSy...)"
-                    value={translator.apiKey}
-                    onChange={(e) => translator.setApiKey(e.target.value)}
-                  />
+                  <span>Leave blank for fast offline rules, or paste a Gemini API key (uses 3.5 Flash-Lite, fails over to 3.1 Flash-Lite, then offline rules).</span>
+                  <div className="ai-input-row">
+                    <input
+                      type="password"
+                      placeholder="Optional Gemini API Key (AIzaSy...)"
+                      value={translator.apiKey}
+                      onChange={(e) => translator.setApiKey(e.target.value)}
+                    />
+                    <button type="button" className="secondary-btn compact-xs" onClick={translator.testApiKey}>
+                      Test key
+                    </button>
+                  </div>
+                  {translator.apiStatus?.message && (
+                    <span className={`ai-status-msg ${translator.apiStatus.ok === true ? 'ok' : translator.apiStatus.ok === false ? 'err' : ''}`}>
+                      {translator.apiStatus.message}
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -715,7 +733,7 @@ export default function App() {
         <footer className="footer">
           <span>SignSpeak ASL <b>·</b> On-device American Sign Language Workspace</span>
           <span>
-            Holistic: MediaPipe CPU · Inference: ONNX WASM SIMD · Active Model: {signModel.activeConfig?.shortName ?? 'Loading'}
+            Holistic: MediaPipe {useGpuTracking ? 'GPU (WebGL)' : 'CPU (WASM)'} · Classifier: ONNX CPU · Model: {signModel.activeConfig?.shortName ?? 'Loading'}
           </span>
         </footer>
       </main>

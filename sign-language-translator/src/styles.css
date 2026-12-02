@@ -743,6 +743,20 @@ button,input{font:inherit}button{cursor:pointer}.app-shell{display:flex;min-heig
   transform: scaleX(-1);
 }
 
+.hand-canvas-stage.is-hidden {
+  display: none;
+}
+
+.camera-empty {
+  position: relative;
+  z-index: 3;
+}
+
+.video-overlay,
+.pause-cover {
+  z-index: 2;
+}
+
 .mirror-canvas {
   transform: scaleX(-1);
 }
@@ -856,6 +870,30 @@ button,input{font:inherit}button{cursor:pointer}.app-shell{display:flex;min-heig
 
 .ai-drawer input:focus {
   border-color: #c9ed78;
+}
+
+.ai-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ai-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-status-msg {
+  font-size: 10px;
+  color: #aeb7b6;
+}
+
+.ai-status-msg.ok {
+  color: #b8e66a;
+}
+
+.ai-status-msg.err {
+  color: #f08b7d;
 }
 
 .search-row {

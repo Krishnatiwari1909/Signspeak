@@ -655,13 +655,151 @@ export function synthesizeLocalSentence(glosses) {
   return full
 }
 
+export const GEMINI_MODELS = [
+  {
+    id: 'gemini-3.5-flash-lite',
+    label: 'Gemini 3.5 Flash-Lite',
+    generationConfig: {
+      maxOutputTokens: 120,
+      thinkingConfig: { thinkingLevel: 'minimal' },
+    },
+  },
+  {
+    id: 'gemini-3.1-flash-lite',
+    label: 'Gemini 3.1 Flash-Lite',
+    generationConfig: {
+      maxOutputTokens: 120,
+      thinkingConfig: { thinkingLevel: 'minimal' },
+    },
+  },
+]
+
+const MODEL_COOLDOWN_MS = 60_000
+const modelCooldownUntil = new Map()
+const translationCache = new Map()
+
+function extractGeminiText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts
+  if (!Array.isArray(parts)) return ''
+  return parts
+    .filter((p) => !p?.thought && typeof p?.text === 'string')
+    .map((p) => p.text)
+    .join('')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim()
+}
+
+async function requestGeminiText(prompt, apiKey) {
+  const cleanKey = String(apiKey || '').trim()
+  if (!cleanKey) {
+    throw new Error('Missing Gemini API key')
+  }
+
+  const now = Date.now()
+  let lastError = null
+
+  for (const model of GEMINI_MODELS) {
+    const cooldownKey = `${cleanKey}:${model.id}`
+    if ((modelCooldownUntil.get(cooldownKey) || 0) > now) {
+      continue
+    }
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model.id}:generateContent?key=${encodeURIComponent(cleanKey)}`
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: model.generationConfig,
+      }),
+    })
+
+    if (response.ok) {
+      const data = await response.json()
+      const text = extractGeminiText(data)
+      if (text) {
+        return { text, model }
+      }
+      lastError = new Error(`Empty response from ${model.label}`)
+      continue
+    }
+
+    let apiMessage = `HTTP ${response.status}`
+    try {
+      const errBody = await response.json()
+      if (errBody?.error?.message) {
+        apiMessage = `${apiMessage}: ${errBody.error.message}`
+      }
+    } catch {
+      // Ignore non-JSON error body
+    }
+    lastError = new Error(apiMessage)
+
+    if (response.status === 429) {
+      modelCooldownUntil.set(cooldownKey, Date.now() + MODEL_COOLDOWN_MS)
+      continue
+    }
+
+    // Invalid API key or permission error won't succeed on fallback models
+    if (response.status === 401 || response.status === 403) {
+      break
+    }
+  }
+
+  throw lastError || new Error('Gemini quota exhausted — using offline rules')
+}
+
+/**
+ * Verifies the user's Gemini API key against Gemini 3.5 Flash-Lite (with 3.1 Flash-Lite backup).
+ */
+export async function testGeminiConnection(apiKey = '') {
+  const cleanKey = String(apiKey || '').trim()
+  for (const model of GEMINI_MODELS) {
+    modelCooldownUntil.delete(`${cleanKey}:${model.id}`)
+  }
+  try {
+    const { model } = await requestGeminiText('Reply with OK only.', cleanKey)
+    return {
+      ok: true,
+      model: model.id,
+      label: model.label,
+      message: `Connected (${model.label})`,
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      model: '',
+      label: 'Offline Rules fallback',
+      message: err?.message || 'Connection failed',
+    }
+  }
+}
+
 /**
  * Optional AI Grammar Engine (Gemini API).
- * Used only when a Gemini API key is provided; otherwise uses local rule-based synthesis.
+ * Uses Gemini 3.5 Flash-Lite first, fails over to Gemini 3.1 Flash-Lite on quota/limit,
+ * skips 1-word signs, caches repeated sentences, and falls back cleanly to local rules.
  */
-export async function translateSentenceWithAI(glosses, apiKey = '') {
-  if (!apiKey) {
+export async function translateSentenceWithAI(glosses, apiKey = '', { onStatus } = {}) {
+  if (!glosses || glosses.length === 0) {
+    return ''
+  }
+  const cleanKey = String(apiKey || '').trim()
+  if (!cleanKey || glosses.length === 1) {
     return synthesizeLocalSentence(glosses)
+  }
+
+  const cacheKey = `${cleanKey}:${glosses.map((g) => String(g).trim().toUpperCase()).join('|')}`
+  const cached = translationCache.get(cacheKey)
+  if (cached) {
+    onStatus?.({
+      ok: true,
+      model: cached.modelId,
+      label: cached.label,
+      message: `Cached (${cached.label})`,
+    })
+    return cached.text
   }
 
   const prompt = `You are an expert American Sign Language (ASL) interpreter.
@@ -671,25 +809,22 @@ ASL Glosses: ${glosses.join(', ')}
 Output ONLY the translated English sentence, with no commentary, quotation marks, or extra text.`
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 60 }
-      })
-    })
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`)
+    const { text, model } = await requestGeminiText(prompt, cleanKey)
+    if (text) {
+      if (translationCache.size >= 100) translationCache.clear()
+      translationCache.set(cacheKey, { text, modelId: model.id, label: model.label })
+      onStatus?.({ ok: true, model: model.id, label: model.label, message: `Active (${model.label})` })
+      return text
     }
-
-    const data = await response.json()
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
-    return text || synthesizeLocalSentence(glosses)
+    return synthesizeLocalSentence(glosses)
   } catch (err) {
     console.warn('AI translation failed, falling back to local engine:', err)
+    onStatus?.({
+      ok: false,
+      model: '',
+      label: 'Offline Rules fallback',
+      message: err?.message || 'Request failed — using offline rules',
+    })
     return synthesizeLocalSentence(glosses)
   }
 }

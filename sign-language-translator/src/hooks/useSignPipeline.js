@@ -33,8 +33,9 @@ function createStats() {
 }
 
 function drawHandSkeleton(ctx, landmarks, color, width, height) {
+  const scale = Math.max(1, width / 480)
   ctx.strokeStyle = color
-  ctx.lineWidth = 2.2
+  ctx.lineWidth = 2.2 * scale
   ctx.lineCap = 'round'
   ctx.beginPath()
   for (const [start, end] of HAND_CONNECTIONS) {
@@ -46,11 +47,11 @@ function drawHandSkeleton(ctx, landmarks, color, width, height) {
   ctx.stroke()
 
   ctx.fillStyle = '#101214'
-  ctx.lineWidth = 1.8
+  ctx.lineWidth = 1.8 * scale
   for (let i = 0; i < landmarks.length; i++) {
     const lm = landmarks[i]
     ctx.beginPath()
-    ctx.arc(lm.x * width, lm.y * height, TIP_IDS.has(i) ? 4 : 2.8, 0, Math.PI * 2)
+    ctx.arc(lm.x * width, lm.y * height, (TIP_IDS.has(i) ? 4 : 2.8) * scale, 0, Math.PI * 2)
     ctx.fill()
     ctx.stroke()
   }
@@ -70,11 +71,20 @@ function isHandsInSigningSpace(results) {
     const rShoulder = results.poseLandmarks[12]
     if (lShoulder && rShoulder) {
       const shoulderY = (lShoulder.y + rShoulder.y) / 2.0
-      const lWristY = results.leftHandLandmarks ? results.leftHandLandmarks[0].y : 1.0
-      const rWristY = results.rightHandLandmarks ? results.rightHandLandmarks[0].y : 1.0
+      const dx = rShoulder.x - lShoulder.x
+      const dy = rShoulder.y - lShoulder.y
+      const shoulderDist = Math.sqrt(dx * dx + dy * dy)
+      // Scale signing region proportionally to camera distance so chest-level signs stay active
+      const maxDrop = Math.max(0.55, shoulderDist * 1.6)
+      const lY = results.leftHandLandmarks
+        ? Math.min(results.leftHandLandmarks[0].y, results.leftHandLandmarks[9]?.y ?? 1.0)
+        : 1.0
+      const rY = results.rightHandLandmarks
+        ? Math.min(results.rightHandLandmarks[0].y, results.rightHandLandmarks[9]?.y ?? 1.0)
+        : 1.0
 
-      const lActive = results.leftHandLandmarks && lWristY < shoulderY + 0.45
-      const rActive = results.rightHandLandmarks && rWristY < shoulderY + 0.45
+      const lActive = results.leftHandLandmarks && lY < shoulderY + maxDrop
+      const rActive = results.rightHandLandmarks && rY < shoulderY + maxDrop
       return Boolean(lActive || rActive)
     }
   }
@@ -141,9 +151,12 @@ export function useSignPipeline({
     if (!video || !canvas) return
     const ctx = canvas.getContext('2d')
 
-    // Offscreen downscaling canvas caps MediaPipe input at 480x360 so 720p/1080p webcams don't choke CPU
+    // Offscreen downscaling canvas keeps MediaPipe fast (256-320px), while dispCanvas keeps the preview crisp HD
     const procCanvas = document.createElement('canvas')
     const procCtx = procCanvas.getContext('2d', { willReadFrequently: false })
+    const dispCanvas = document.createElement('canvas')
+    const dispCtx = dispCanvas.getContext('2d', { willReadFrequently: false })
+    let hasDispFrame = false
 
     const windowSize = activeConfig.windowSize || WINDOW_SIZE
     const featureDim = activeConfig.featureDim
@@ -245,8 +258,13 @@ export function useSignPipeline({
 
       ctx.save()
       ctx.clearRect(0, 0, canvas.width, canvas.height)
-      ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height)
+      if (hasDispFrame) {
+        ctx.drawImage(dispCanvas, 0, 0, canvas.width, canvas.height)
+      } else if (results.image) {
+        ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height)
+      }
 
+      // Draw landmarks onto the exact video frame MediaPipe processed so video FPS matches tracking FPS (no floating marks)
       const showSkeleton = showSkeletonRef ? showSkeletonRef.current : true
       if (showSkeleton) {
         if (results.leftHandLandmarks) {
@@ -258,7 +276,7 @@ export function useSignPipeline({
       }
       ctx.restore()
 
-      // Mirror snapshot canvas for AI Recognition / Learning secondary tabs when visible
+      // Mirror snapshot canvas for Learning secondary tab when visible
       const mirror = mirrorCanvasRef?.current
       if (mirror && mirror.offsetParent !== null) {
         if (mirror.width !== canvas.width || mirror.height !== canvas.height) {
@@ -304,13 +322,16 @@ export function useSignPipeline({
 
       framesSinceInference++
       const baseStride = activeConfig.inferenceStride || CONFIG.inferenceStride
-      const stride = stats.fps > 0 && stats.fps < 14 ? 2 : baseStride
+      const lowFps = stats.fps > 0 && stats.fps < 14
+      const stride = lowFps ? 2 : baseStride
       const minPresence = activeConfig.minHandPresence ?? CONFIG.minHandPresence
-      const minIntervalMs = activeConfig.minInferenceIntervalMs ?? 180
+      const configuredIntervalMs = activeConfig.minInferenceIntervalMs ?? 180
+      const minIntervalMs = lowFps ? Math.max(configuredIntervalMs, 160) : configuredIntervalMs
       const nowMs = performance.now()
+      const readyForInference = buffer.isFull || (buffer.size >= 8 && buffer.timeSpanMs() >= 800)
 
-      if (buffer.isFull && framesSinceInference >= stride) {
-        if (buffer.presenceRatio() < minPresence) {
+      if (readyForInference && framesSinceInference >= stride) {
+        if (buffer.presenceRatio(1100) < minPresence) {
           framesSinceInference = 0
           emaProbs = null
           stats.topLabel = hands > 0 ? 'Raise hands higher' : 'Waiting for ASL sign'
@@ -339,21 +360,28 @@ export function useSignPipeline({
           }
           lastSample = now
 
-          const dispW = Math.min(video.videoWidth || 480, 480)
+          const dispW = Math.min(video.videoWidth || 640, 640)
           const dispH = video.videoWidth
             ? Math.round((video.videoHeight * dispW) / video.videoWidth)
-            : 360
+            : 480
 
           if (canvas.width !== dispW || canvas.height !== dispH) {
             canvas.width = dispW
             canvas.height = dispH
           }
+          if (dispCanvas.width !== dispW || dispCanvas.height !== dispH) {
+            dispCanvas.width = dispW
+            dispCanvas.height = dispH
+          }
+          dispCtx.drawImage(video, 0, 0, dispW, dispH)
+          hasDispFrame = true
 
-          // Feed 320x240 to MediaPipe Holistic CPU to maximize FPS on battery without hurting landmarks
-          const mpW = Math.min(video.videoWidth || 320, 320)
+          // Adaptive tracking resolution: 224px when throttled on battery, 320px otherwise
+          const capW = stats.fps > 0 && stats.fps < 14 ? 224 : 320
+          const mpW = Math.min(video.videoWidth || capW, capW)
           const mpH = video.videoWidth
             ? Math.round((video.videoHeight * mpW) / video.videoWidth)
-            : 240
+            : Math.round((capW * 3) / 4)
 
           let inputImage = video
           if (video.videoWidth > mpW) {

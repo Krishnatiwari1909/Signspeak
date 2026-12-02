@@ -88,6 +88,31 @@ test('FrameBuffer.snapshotResampled preserves NaN markers and trims leading empt
   assert.ok(Number.isFinite(snap[19]))
 })
 
+test('FrameBuffer.timeSpanMs and presenceRatio(recentWindowMs) ignore stale low-FPS history', () => {
+  const buf = new FrameBuffer(30, 1)
+  // 20 old empty frames at 10 FPS (t=0..1900ms), then 10 active frames (t=2000..2900ms)
+  for (let i = 0; i < 20; i++) buf.push([0], false, i * 100)
+  for (let i = 20; i < 30; i++) buf.push([1], true, i * 100)
+  assert.equal(buf.timeSpanMs(), 2900)
+  // Whole-buffer presence is 10/30 (0.333), whereas last 1100ms (t=1800..2900) has 10/12 active
+  assert.ok(Math.abs(buf.presenceRatio() - 1 / 3) < 1e-6)
+  assert.ok(buf.presenceRatio(1100) > 0.8)
+})
+
+test('FrameBuffer.snapshotResampled stretches low-FPS warmup window without zero-padding', () => {
+  const buf = new FrameBuffer(30, 1)
+  // 9 frames at ~9 FPS (spanning 880ms >= 800ms) before buffer.isFull becomes true
+  for (let i = 0; i < 9; i++) {
+    buf.push([10 + i], true, 1000 + i * 110)
+  }
+  assert.equal(buf.isFull, false)
+  const snap = buf.snapshotResampled(1100)
+  assert.equal(snap.length, 30)
+  assert.equal(snap[0], 10)
+  assert.equal(snap[29], 18)
+  assert.ok(snap[1] > 10 && snap[1] < 18)
+})
+
 /* ---------- feature encoding ---------- */
 
 test('feature dimensions are consistent', () => {

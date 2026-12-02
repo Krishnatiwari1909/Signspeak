@@ -2,11 +2,22 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { CONFIG } from '../config.js'
 import { createPredictionGate } from '../lib/predictionGate.js'
 import { prettyLabel } from '../lib/predictions.js'
-import { synthesizeLocalSentence, translateSentenceWithAI } from '../lib/grammar.js'
+import { synthesizeLocalSentence, testGeminiConnection, translateSentenceWithAI } from '../lib/grammar.js'
 import { useSpeech } from './useSpeech.js'
 
 const MAX_ITEMS = 60
-const AUTO_TRANSLATE_DELAY_MS = CONFIG.autoTranslateDelayMs || 2200 // 2.2s pause before auto-translating full sentence
+const AUTO_TRANSLATE_DELAY_MS = CONFIG.autoTranslateDelayMs || 4000 // 4.0s pause before auto-translating full sentence
+const API_KEY_STORAGE = 'signspeak_gemini_api_key'
+
+function getInitialApiKey() {
+  const envKey = typeof import.meta !== 'undefined' ? import.meta.env?.VITE_GEMINI_API_KEY : ''
+  if (envKey) return String(envKey).trim()
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(API_KEY_STORAGE) || '' : ''
+  } catch {
+    return ''
+  }
+}
 
 /**
  * Turns model predictions into real-time words or complete, grammatically-correct sentences.
@@ -17,9 +28,10 @@ export function useTranslator(activeConfig = CONFIG, { onSentenceCommitted } = {
   const [words, setWords] = useState([]) // [{ id, text }]
   const [sentences, setSentences] = useState([]) // [{ id, text, glosses }]
   const [activeGlosses, setActiveGlosses] = useState([]) // Current in-progress sentence glosses
-  const [countdown, setCountdown] = useState(null) // e.g. "2.2" seconds remaining
+  const [countdown, setCountdown] = useState(null) // e.g. "4.0" seconds remaining
   const [threshold, setThreshold] = useState(activeConfig.minConfidence ?? CONFIG.minConfidence)
-  const [apiKey, setApiKey] = useState('')
+  const [apiKey, setApiKey] = useState(getInitialApiKey)
+  const [apiStatus, setApiStatus] = useState(null) // { ok, model, label, message } | null
   const [isTranslating, setIsTranslating] = useState(false)
 
   const modeRef = useRef(mode)
@@ -70,7 +82,29 @@ export function useTranslator(activeConfig = CONFIG, { onSentenceCommitted } = {
 
   useEffect(() => {
     apiKeyRef.current = apiKey
+    setApiStatus(null)
+    try {
+      if (typeof localStorage !== 'undefined') {
+        if (apiKey.trim()) localStorage.setItem(API_KEY_STORAGE, apiKey.trim())
+        else localStorage.removeItem(API_KEY_STORAGE)
+      }
+    } catch {
+      // Ignore storage restrictions in private browsing
+    }
   }, [apiKey])
+
+  const testApiKey = useCallback(async () => {
+    const clean = apiKeyRef.current.trim()
+    if (!clean) {
+      const next = { ok: false, model: '', label: 'No key', message: 'Paste a Gemini API key first.' }
+      setApiStatus(next)
+      return next
+    }
+    setApiStatus({ ok: null, model: '', label: 'Testing…', message: 'Checking Gemini 3.5 Flash-Lite…' })
+    const result = await testGeminiConnection(clean)
+    setApiStatus(result)
+    return result
+  }, [])
 
   // Explicitly finish and translate the active sentence
   const finishSentence = useCallback(async () => {
@@ -85,8 +119,9 @@ export function useTranslator(activeConfig = CONFIG, { onSentenceCommitted } = {
     setIsTranslating(true)
 
     try {
-      const sentenceText = apiKeyRef.current
-        ? await translateSentenceWithAI(glossesToTranslate, apiKeyRef.current)
+      const cleanKey = apiKeyRef.current.trim()
+      const sentenceText = cleanKey
+        ? await translateSentenceWithAI(glossesToTranslate, cleanKey, { onStatus: setApiStatus })
         : synthesizeLocalSentence(glossesToTranslate)
 
       if (sentenceText) {
@@ -211,6 +246,8 @@ export function useTranslator(activeConfig = CONFIG, { onSentenceCommitted } = {
     setThreshold,
     apiKey,
     setApiKey,
+    apiStatus,
+    testApiKey,
     onPrediction,
     clear,
     speech,

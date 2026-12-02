@@ -4,38 +4,49 @@ import * as mpHolistic from '@mediapipe/holistic'
 // Support CommonJS/ESM bundled by Vite, or window fallback
 const HolisticClass = mpHolistic.Holistic || mpHolistic.default?.Holistic || window.Holistic
 
-export function useHolistic() {
+export function useHolistic({ useCpu = false } = {}) {
   const holisticRef = useRef(null)
   const [state, setState] = useState({ status: 'loading', error: '' })
 
   useEffect(() => {
     let cancelled = false
+    setState({ status: 'loading', error: '' })
+
+    async function createHolistic(cpuMode) {
+      const H = HolisticClass || window.Holistic
+      if (!H) {
+        throw new Error('Holistic class is not available.')
+      }
+
+      const holistic = new H({
+        locateFile: (file) => `/mediapipe/holistic/${file}`,
+      })
+
+      holistic.setOptions({
+        useCpuInference: cpuMode,
+        modelComplexity: 0,
+        smoothLandmarks: true,
+        enableSegmentation: false,
+        smoothSegmentation: false,
+        refineFaceLandmarks: false,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.3,
+      })
+
+      await holistic.initialize()
+      return holistic
+    }
 
     async function init() {
       try {
-        const H = HolisticClass || window.Holistic
-        if (!H) {
-          throw new Error('Holistic class is not available.')
+        let holistic
+        try {
+          holistic = await createHolistic(useCpu)
+        } catch (gpuErr) {
+          if (useCpu) throw gpuErr
+          console.warn('WebGL Holistic init failed, falling back to CPU:', gpuErr)
+          holistic = await createHolistic(true)
         }
-
-        const holistic = new H({
-          locateFile: (file) => {
-            return `/mediapipe/holistic/${file}`
-          },
-        })
-
-        holistic.setOptions({
-          useCpuInference: true,
-          modelComplexity: 0,
-          smoothLandmarks: true,
-          enableSegmentation: false,
-          smoothSegmentation: false,
-          refineFaceLandmarks: false,
-          minDetectionConfidence: 0.5,
-          minTrackingConfidence: 0.5,
-        })
-
-        await holistic.initialize()
 
         if (cancelled) {
           holistic.close()
@@ -61,7 +72,7 @@ export function useHolistic() {
       holisticRef.current?.close()
       holisticRef.current = null
     }
-  }, [])
+  }, [useCpu])
 
   return { holisticRef, ...state }
 }

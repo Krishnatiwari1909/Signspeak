@@ -25,9 +25,40 @@ export class FrameBuffer {
     if (this.size < this.windowSize) this.size++
   }
 
-  /** Share of frames in the window that contained at least one hand (0..1). */
-  presenceRatio() {
+  /** Elapsed milliseconds currently captured between oldest and newest buffered frames. */
+  timeSpanMs() {
+    if (this.size < 2) return 0
+    const oldestIdx = this.isFull ? this.head : 0
+    const newestIdx = (oldestIdx + this.size - 1) % this.windowSize
+    const span = this.timestamps[newestIdx] - this.timestamps[oldestIdx]
+    return span > 0 ? span : 0
+  }
+
+  /**
+   * Share of frames that contained at least one hand (0..1).
+   * When recentWindowMs > 0 and timestamps exist, only checks frames in the most recent window.
+   */
+  presenceRatio(recentWindowMs = 0) {
     if (this.size === 0) return 0
+    if (recentWindowMs > 0) {
+      const start = this.isFull ? this.head : 0
+      const newestIdx = (start + this.size - 1) % this.windowSize
+      const newestTs = this.timestamps[newestIdx]
+      if (newestTs > 0) {
+        const cutoff = newestTs - recentWindowMs
+        let active = 0
+        let count = 0
+        for (let k = 0; k < this.size; k++) {
+          const idx = (start + k) % this.windowSize
+          const ts = this.timestamps[idx]
+          if (ts > 0 && ts >= cutoff) {
+            count++
+            if (this.presence[idx]) active++
+          }
+        }
+        return count > 0 ? active / count : 0
+      }
+    }
     let sum = 0
     for (let i = 0; i < this.size; i++) sum += this.presence[i]
     return sum / this.size
@@ -56,32 +87,39 @@ export class FrameBuffer {
    * frame duplication while keeping NaN missing-landmark markers intact.
    */
   snapshotResampled(targetWindowMs = 1100) {
-    if (!this.isFull) return this.snapshot()
+    if (this.size === 0) return new Float32Array(this.windowSize * this.featureDim)
 
-    const newestIdx = (this.head - 1 + this.windowSize) % this.windowSize
-    const oldestIdx = this.head
+    const start = this.isFull ? this.head : 0
+    const oldestIdx = start
+    const newestIdx = (start + this.size - 1) % this.windowSize
     const newestTs = this.timestamps[newestIdx]
     const oldestTs = this.timestamps[oldestIdx]
-    const hasTimestamps = newestTs > 0 && oldestTs > 0 && newestTs > oldestTs
-    const timeStretched = hasTimestamps && newestTs - oldestTs > targetWindowMs * 1.15
+    const span = newestTs - oldestTs
+    const hasTimestamps = newestTs > 0 && oldestTs > 0 && span > 0
+
+    if (!this.isFull && (this.size < 8 || !hasTimestamps || span < targetWindowMs * 0.72)) {
+      return this.snapshot()
+    }
+
+    const timeStretched = hasTimestamps && span > targetWindowMs * 1.15
 
     let selected = []
     if (timeStretched) {
       const cutoff = newestTs - targetWindowMs
-      for (let k = 0; k < this.windowSize; k++) {
-        const idx = (this.head + k) % this.windowSize
+      for (let k = 0; k < this.size; k++) {
+        const idx = (start + k) % this.windowSize
         if (this.timestamps[idx] >= cutoff) {
           selected.push(idx)
         }
       }
-      if (selected.length < Math.min(5, this.windowSize)) {
+      if (selected.length < Math.min(5, this.size)) {
         selected = []
       }
     }
 
     if (selected.length === 0) {
-      for (let k = 0; k < this.windowSize; k++) {
-        selected.push((this.head + k) % this.windowSize)
+      for (let k = 0; k < this.size; k++) {
+        selected.push((start + k) % this.windowSize)
       }
     }
 
@@ -93,7 +131,7 @@ export class FrameBuffer {
         break
       }
     }
-    const minActive = Math.min(this.windowSize, Math.max(5, Math.ceil(this.windowSize * 0.4)))
+    const minActive = Math.min(this.windowSize, Math.max(5, Math.ceil(selected.length * 0.45)))
     if (firstActive >= 2 && selected.length - firstActive >= minActive) {
       selected = selected.slice(firstActive)
     }
